@@ -1124,7 +1124,7 @@
         </div>
       </div>
       <div class="pt-2">
-      <div id="settingsVersion" class="text-center text-[10px] text-gray-400">Life Guard v1.2.12-alpha (알파판)</div>
+      <div id="settingsVersion" class="text-center text-[10px] text-gray-400">Life Guard v1.2.14-alpha (알파판)</div>
       </div>
     </div>
 
@@ -4768,6 +4768,7 @@
       clearActivityData(keepToday);
       clearSleepLog(keepToday);
       sleepLive = null; saveSleepLive(); // 1.2.12: '지금 잘게요'도 함께 비운다
+      if (!keepToday) { lifeEvents = []; saveLifeEvents(); } // 1.2.14: 적은 일은 진료가 바뀌어도 남긴다 (긴 기간 라이프 차트). 데이터 비우기 때만 비움
       updateMedicationSettingUI();
       renderDoctorNotes();
       renderReportData(); // 설문 칸도 함께 다시 그린다
@@ -7697,14 +7698,15 @@
     }
 
     // ── 새로워진 점 안내 (버전별). 저절로는 한 번만 뜬다. 다시 보려면 설정 맨 아래 '새로워진 점 보기' ──
-    const WHATS_NEW_VERSION = '1.2.12';
-    // 1.2.12에서 바뀐 것. 세 번째 값 'android'는 안드로이드 앱에서만, 'web'은 웹·아이폰에서만
-    // (1.2.11 것: 잠 기록 꾹 누르기 · 밤중에 깬 때와 낮잠 · 시계 가운데 시각 · 설정 상세에서 켜고 끄기)
+    const WHATS_NEW_VERSION = '1.2.14';
+    // 1.2.13·1.2.14에서 바뀐 것. 세 번째 값 'android'는 안드로이드 앱에서만, 'web'은 웹·아이폰에서만
+    // (1.2.12 것: ☆ 꼭 말할 것 · 기분 스펙트럼 보기 · 기분 색 노랑·연두 · 진료 완료 뒤 지난 기록이 다시 나타나던 문제)
     const WHATS_NEW_ITEMS = [
-      ['⭐', '선생님께 드릴 말씀 앞의 ☆를 누르면 꼭 말할 것으로 맨 위에 모여요. 적은 날짜·시각과 그때 기분도 옆에 보여요.'],
-      ['🌈', '설정 상세 칸 맨 아래 ‘기분 스펙트럼 보기’에서 지난 진료부터 오늘까지 기분을 달력으로 볼 수 있어요.'],
-      ['🎨', '기분 색이 바뀌었어요. ‘매우 좋음’은 노랑, ‘좋음’은 연두예요.'],
-      ['✓', '‘진료 완료’ 뒤에 지난 기록이 다시 나타나던 문제를 고쳤어요.'],
+      ['🔍', '함께 보기 화면을 두 손가락으로 벌려 크게 볼 수 있어요.'],
+      ['↗', '보내기에서 보낼 말씀을 고를 수 있어요. 처음에는 ★ 말씀만 골라져 있어요.'],
+      ['📅', '진료하고 며칠 안 됐어도 그래프는 7일 칸으로 그려요. 오늘 걸음은 하루가 끝날 때까지 회색이에요.'],
+      ['🌈', '기분 스펙트럼에서 3개월·1년·전부를 볼 수 있고, 사진으로 보낼 수도 있어요.'],
+      ['🧪', '기분 스펙트럼 맨 아래에 새 그래프(시험)가 생겼어요. 약이 바뀐 날과 큰 일을 적어 기분 흐름과 함께 보고, 잠드는·깨는 때가 고른지 볼 수 있어요.'],
       ['🌿', '이 안내는 한 번만 떠요. 설정 상세 칸 맨 아래 ‘새로워진 점 보기’에서 다시 볼 수 있어요.']
     ];
     let whatsNewEl = null;
@@ -8157,7 +8159,7 @@
       [0, 1, 2, 3, 4, 5, 6, 7].map(j => { const t = j * Math.PI / 4; return `<line x1="${(9 + 6 * Math.cos(t)).toFixed(1)}" y1="${(9 + 6 * Math.sin(t)).toFixed(1)}" x2="${(9 + 8 * Math.cos(t)).toFixed(1)}" y2="${(9 + 8 * Math.sin(t)).toFixed(1)}"/>`; }).join('') + '</svg>';
     // 1.2.11 (사용자 폰: 낮잠 오후 7:10 ~ 오후 5:20 → 22시간 낮잠, 잠잔 시간 28시간):
     // 깬 때·낮잠은 시작을 바꾸면 길이 그대로 통째로 옮기고, 끝을 바꿨는데 끝이 시작보다 앞서면(너무 길어지면) 길이 그대로 시작을 당긴다
-    const SLEEP_MAX = { wake: 4 * 60, nap: 6 * 60, night: 20 * 60 }; // 1.2.12: 밤잠도 0분·하루 가까이로 튀지 않게
+    const SLEEP_MAX = { wake: 6 * 60, nap: 6 * 60, night: 20 * 60 }; // 1.2.12: 밤잠도 0분·하루 가까이로 튀지 않게. 1.2.14: 깬 때 6시간까지 (밤에 오래 깨어 있는 날)
     // 1.2.11 (사용자): 밤잠 손잡이를 옮겨도 밤잠 안의 깬 때를 넘어가지 못하게.
     // 잠든 시각은 맨 처음 깬 때의 시작까지, 깬 시각은 맨 나중 깬 때의 끝까지만 ('잠 밖' 깬 때는 따지지 않음)
     function sleepMoveNight(x, k, m) {
@@ -8176,14 +8178,29 @@
       }
       return x[k] !== old;
     }
+    // 1.2.14 (사용자 12.1 "깬 시간 복수 입력 이상하고 시간이 이상하게 바뀜"): 시각 칸에 적은 시각은 적은 그대로 쓴다.
+    //   · 시작을 고치면 끝은 그대로(예전엔 길이를 지키느라 끝까지 따라 움직였음). 그렇게 하면 0분이거나 너무 길어질 때만 길이를 지켜 통째로 옮김
+    //   · 끝도 마찬가지. 밤잠도 적은 시각 그대로 (끌 때만 깬 때를 넘지 못하게 막음 — 예전엔 4:00을 적어도 깬 때에 걸려 1:30이 됐음)
     function sleepSetTime(x, k, m) {
-      if (x.kind === 'night') { sleepMoveNight(x, k, m); return; }
-      const d0 = sleepDur(x);
-      const len = d0 && d0 <= SLEEP_MAX[x.kind] ? d0 : (x.kind === 'wake' ? 5 : 60); // 이미 잘못 들어간 것(22시간 낮잠 등)은 기본 길이로
-      if (k === 'start') { x.start = m; x.end = (m + len) % 1440; return; }
-      x.end = m;
+      const old = { start: x.start, end: x.end };
+      const max = SLEEP_MAX[x.kind] || 1440;
+      x[k] = m;
       const d = sleepDur(x);
-      if (d === 0 || d > SLEEP_MAX[x.kind]) x.start = ((m - len) % 1440 + 1440) % 1440;
+      if (d > 0 && d <= max) return;
+      if (x.kind === 'night') { x.start = old.start; x.end = old.end; return; } // 밤잠이 0분·20시간 넘게는 되지 않게
+      const d0 = ((old.end - old.start) % 1440 + 1440) % 1440;
+      const len = d0 && d0 <= max ? d0 : (x.kind === 'wake' ? 5 : 60); // 이미 잘못 들어간 것(22시간 낮잠 등)은 기본 길이로
+      if (k === 'start') x.end = (m + len) % 1440; else x.start = ((m - len) % 1440 + 1440) % 1440;
+    }
+    // 1.2.14: 깬 때를 하나 더 넣을 자리 — 밤잠 안에서 깬 때가 없는 가장 긴 틈의 가운데 (예전엔 늘 밤잠 한가운데라 두 번째가 첫 번째와 겹쳤음)
+    function sleepFreeWakeSpot(segs, n) {
+      const L = sleepDur(n), busy = new Uint8Array(L);
+      segs.forEach(w => { if (w.kind !== 'wake') return; const o = ((w.start - n.start) % 1440 + 1440) % 1440, wl = sleepDur(w);
+        for (let i = 0; i < wl; i++) { const j = o + i; if (j < L) busy[j] = 1; } });
+      let best = -1, bestLen = 0, run = 0;
+      for (let i = 0; i <= L; i++) { if (i < L && !busy[i]) run++; else { if (run > bestLen) { bestLen = run; best = i - run; } run = 0; } }
+      if (bestLen < 10) return null;
+      return (n.start + Math.round((best + bestLen / 2) / 5) * 5) % 1440;
     }
     function sleepTimeChip(i, k, aria, icon) {
       const st = sleepEdit, x = st.segs[i];
@@ -8251,15 +8268,18 @@
           ev.stopPropagation(); triggerHaptic();
           if (kind === 'wake') {
             const n = nightIdx() >= 0 ? st.segs[nightIdx()] : null;
-            const mid = n ? (n.start + Math.round(sleepDur(n) / 2 / 5) * 5) % 1440 : 180;
+            const spot = n ? sleepFreeWakeSpot(st.segs, n) : null;
+            const mid = spot != null ? spot : n ? (n.start + Math.round(sleepDur(n) / 2 / 5) * 5) % 1440 : 180;
             st.segs.push({ kind: 'wake', start: mid, end: (mid + 5) % 1440 }); // 1.2.11 (사용자): 기본 5분
           } else st.segs.push({ kind: 'nap', start: 14 * 60, end: 15 * 60 });
           st.sel = st.segs.length - 1; st.dirty = true; sleepAutoSave(); renderSleepModal();
         };
         head.appendChild(add);
         sec.appendChild(head);
-        st.segs.forEach((x, i) => {
-          if (x.kind !== kind) return;
+        // 1.2.14: 줄은 적은 순서가 아니라 시각 순서로 (깬 때는 저녁 6시부터 다음 날로, 낮잠은 새벽 4시부터)
+        const base = kind === 'wake' ? 18 * 60 : 4 * 60, relT = (v) => ((v - base) % 1440 + 1440) % 1440;
+        st.segs.map((x, i) => i).filter(i => st.segs[i].kind === kind).sort((p, q) => relT(st.segs[p].start) - relT(st.segs[q].start)).forEach(i => {
+          const x = st.segs[i];
           const r = document.createElement('div');
           r.className = 'sl-row' + (i === st.sel ? ' on' : '');
           r.onclick = (ev) => { ev.stopPropagation(); if (st.sel !== i) { st.sel = i; triggerHaptic(); renderSleepModal(); } };
@@ -8369,23 +8389,36 @@
       showToast(res.kind === 'nap' ? `깼어요 ☀ · 낮잠 ${formatSleepMin(res.min)}` : `깼어요 ☀ · 잠 ${formatSleepMin(res.total)}`);
       if (sleepEdit) { loadSleepEdit(res.key); renderSleepModal(); }
     }
+    // 1.2.14 (사용자 12.1 "그러다 자동으로 낮잠 입력되고"): 고친 것
+    //   · 밤에 자다가 자정 전에 깨면 그 잠이 '어제 칸의 낮잠'이 되고, 자정 넘어 다시 잔 것은 따로 밤잠이 되던 것 →
+    //     저녁(오후 8시 뒤)에 잠든 잠은 '다음 날 아침에 깰 잠'의 칸에 넣는다 (밤잠은 깬 날 칸에 적는다는 원래 약속)
+    //   · 깬 뒤 3시간 넘게 깨어 있다 새벽에 다시 자면 낮잠이 되던 것 → 낮 12시 전에 다시 잠들면 6시간까지는 '밤중에 깬 때'로 이어 붙임
+    //   · 시계로 적어 둔 밤잠 안에서 '잘게요'를 누르면 낮잠이 되던 것 → 밤잠과 겹치면 밤잠을 넓힌다
+    const SLEEP_REJOIN_MS = 6 * 3600000;
     function sleepAddChunk(a, b) {
-      const key = localDateKey(new Date(b));
+      const hA = new Date(a).getHours(), hB = new Date(b).getHours();
+      const nightish = (b - a >= 3 * 3600000 || hA >= 20 || hA < 9);
+      const kd = new Date(b); if (hB >= 18 && nightish) kd.setDate(kd.getDate() + 1); // 저녁에 끝난 밤잠은 내일 아침 칸
+      const key = localDateKey(kd), k0 = parseLocalDate(key).getTime();
+      const absOf = (m) => k0 + (m >= 18 * 60 ? m - 1440 : m) * 60000; // 그 칸의 시각: 오후 6시 뒤는 전날 저녁
       const rec = sleepLog[key];
       const segs = rec && Array.isArray(rec.segs) ? rec.segs.map(x => ({ kind: x.kind, start: x.start, end: x.end })) : [];
       const sMin = sleepMinOf(a), eMin = sleepMinOf(b);
       const night = segs.find(x => x.kind === 'night');
       let kind;
       if (night) {
-        const endAbs = parseLocalDate(key).getTime() + night.end * 60000; // 밤잠 끝은 그날 몇 시
-        const gap = a - endAbs;
-        if (gap >= 0 && gap <= 3 * 3600000) {
+        const nS = absOf(night.start), nE = absOf(night.end) < nS ? absOf(night.end) + 86400000 : absOf(night.end);
+        const gap = a - nE;
+        if (a < nE && b > nS) { // 적어 둔 밤잠과 겹침 → 밤잠을 넓힌다
+          if (a < nS) night.start = sMin;
+          if (b > nE) night.end = eMin;
+          kind = 'night';
+        } else if (gap >= 0 && gap <= SLEEP_REJOIN_MS && !(hA >= 12 && hA < 18)) {
           if (gap >= 60000) segs.push({ kind: 'wake', start: night.end, end: sMin });
           night.end = eMin; kind = 'night';
         } else { segs.push({ kind: 'nap', start: sMin, end: eMin }); kind = 'nap'; }
       } else {
-        const h = new Date(a).getHours();
-        kind = (b - a >= 3 * 3600000 || h >= 20 || h < 9) ? 'night' : 'nap';
+        kind = nightish ? 'night' : 'nap';
         segs.push({ kind, start: sMin, end: eMin });
       }
       const sm = sleepSummary(segs);
@@ -8803,7 +8836,7 @@
     }
 
     // ── 뒤로가기: 열려 있는 창이 있으면 그 창부터 닫는다 (안드로이드 앱·웹 공통) ──
-    const BACK_WINDOW_IDS = ['specZoomModal', 'specModal', 'surveyModal', 'sleepModal', 'reportShare', 'chartZoom', 'dailyCheckinModal', 'finishVisitModal', 'memoModal', 'peaceModal', 'settingsModal', 'reportModal'];
+    const BACK_WINDOW_IDS = ['lifeEvSheet', 'specZoomModal', 'specModal', 'surveyModal', 'sleepModal', 'reportShare', 'chartZoom', 'dailyCheckinModal', 'finishVisitModal', 'memoModal', 'peaceModal', 'settingsModal', 'reportModal'];
     function isWindowOpen(id) {
       const el = document.getElementById(id);
       return !!el && !el.classList.contains('opacity-0') && !el.classList.contains('hidden') && el.style.display !== 'none';
@@ -8819,6 +8852,7 @@
       if (cloudSheetOpen()) { closeCloudSheet(); return true; } // 1.2.12: 맨 위(z-80)
       if (whatsNewEl) { closeWhatsNew(); return true; }
       if (isWindowOpen('reportShare') && reportShareBuild === buildSpecImage) { closeReportShare(); return true; } // 1.2.13: 스펙트럼 위에 뜬 보내기 창
+      if (isWindowOpen('lifeEvSheet')) { closeLifeEv(); return true; } // 1.2.14: 일 적기 (스펙트럼 위)
       if (isWindowOpen('specZoomModal')) { specZoomClose(); return true; } // 1.2.12: 기분 스펙트럼 본판에
       if (isWindowOpen('specModal')) { specClose(); return true; }
       if (isWindowOpen('surveyModal')) { if (surveyRun && surveyRun.stage === 'q' && surveyRun.i > 0 || surveyRun && surveyRun.stage === 'extra') surveyBack(); else closeSurvey(); return true; }
@@ -9101,6 +9135,10 @@
       if (days.length && out.lifeguard_sleep_log) {
         try { const o = JSON.parse(out.lifeguard_sleep_log); days.forEach(d => { delete o[d]; }); out.lifeguard_sleep_log = JSON.stringify(o); } catch (_) {}
       }
+      const evs = removed.filter(x => x.k === 'lifeguard_life_events').map(x => x.id); // 1.2.14: 지운 일
+      if (evs.length && out.lifeguard_life_events) {
+        try { out.lifeguard_life_events = JSON.stringify(JSON.parse(out.lifeguard_life_events).filter(e => !evs.includes(String(e && e.id)))); } catch (_) {}
+      }
       return out;
     }
 
@@ -9228,6 +9266,8 @@
           out[k] = JSON.stringify(unionBy(arr(first, k), arr(second, k), timeOf).sort((a, b) => timeOf(a) < timeOf(b) ? -1 : timeOf(a) > timeOf(b) ? 1 : 0));
         } else if (k === 'lifeguard_surveys') {
           out[k] = JSON.stringify(unionBy(arr(first, k), arr(second, k), x => x && x.id ? x.id + '|' + x.time : '').sort((a, b) => a.time < b.time ? -1 : 1));
+        } else if (k === 'lifeguard_life_events') { // 1.2.14
+          out[k] = JSON.stringify(unionBy(arr(first, k), arr(second, k), x => x && x.id ? String(x.id) : '').sort((a, b) => a.date < b.date ? -1 : 1));
         } else if (k === 'lifeguard_doctor_notes') {
           out[k] = JSON.stringify(unionBy(arr(first, k), arr(second, k), x => String(x).trim()));
         } else if (k === 'lifeguard_sleep_log' || k === 'lifeguard_doctor_notes_meta') { // 1.2.12: 말씀의 ★·적은 때도 글로 합친다
@@ -9573,7 +9613,15 @@
       <div class="spec-card"><div class="spec-head"><span>A · 기분 띠와 잠</span><button type="button" onclick="specZoom('A', event)" class="spec-chip spec-zbtn">확대 ⤢</button></div><svg id="specA" style="display:block;width:100%"></svg><div class="spec-leg" id="specLegA"></div></div>
       <div class="spec-card"><div class="spec-head"><span>C · 하루 한 줄 (가로: 0시 → 24시)</span><button type="button" onclick="specZoom('C', event)" class="spec-chip spec-zbtn">확대 ⤢</button></div><svg id="specC" style="display:block;width:100%"></svg><div class="spec-leg" id="specLegC"></div></div>
       <div class="spec-card"><div class="spec-head"><span>C 세로 · 아래 날짜, 왼쪽 시각</span><button type="button" onclick="specZoom('V', event)" class="spec-chip spec-zbtn">확대 ⤢</button></div><svg id="specV" style="display:block;width:100%"></svg><div class="spec-leg" id="specLegV"></div></div>
+      <!-- 1.2.14 새 그래프 (사용자 11.27 "1번 2번 진행하되.. 지금 그래프를 건드리지 말고, 새로 그래프를 그려.. 스펙트럼 아래로 계속 그리면 될듯", 근거: docs/RESEARCH_graphs.md) -->
+      <div class="spec-card"><div class="spec-head"><span>라이프 차트 · 기분과 일 (하루 한 칸)</span><button type="button" onclick="openLifeEv(event)" class="spec-chip spec-zbtn" style="font-weight:800">＋ 일 적기</button></div><div class="spec-note" style="font-size:11px;line-height:1.55;margin:-2px 2px 8px">날마다 <b>가장 들뜬 기록은 위로</b>, <b>가장 가라앉은 기록은 아래로</b>. 아래 줄에 약이 바뀐 날과 큰 일.</div><svg id="specL" style="display:block;width:100%"></svg><div class="spec-leg" id="specLegL"></div></div>
+      <div class="spec-card"><div class="spec-head"><span>잠 시각 · 가: 날마다 한 줄</span></div><div class="spec-note" style="font-size:11px;line-height:1.55;margin:-2px 2px 8px">저녁 6시 → 다음 날 오후 4시. 옅은 띠가 <b>평소 잠드는·깨는 때(앞뒤 1시간)</b>, 주황 점은 평소와 1시간 넘게 다른 날.</div><svg id="specS1" style="display:block;width:100%"></svg><div class="spec-leg" id="specLegS1"></div></div>
+      <div class="spec-card"><div class="spec-head"><span>잠 시각 · 나: 잠든 때·깬 때 두 선</span></div><div class="spec-note" style="font-size:11px;line-height:1.55;margin:-2px 2px 8px">아래로 시각, 가로로 날짜. 두 선이 고르게 누워 있으면 잠이 고른 것.</div><svg id="specS2" style="display:block;width:100%"></svg><div class="spec-leg" id="specLegS2"></div></div>
     </div>
+  </div>
+  <!-- 1.2.14 일 적기 (사용자 11.27 "3번이 맞지 않을까?" → 새로 적는 칸, "일 적기는 일단 그곳에서만") -->
+  <div id="lifeEvSheet" onclick="closeLifeEv(event)" style="display:none;position:fixed;inset:0;z-index:66;background:rgba(0,0,0,.35);align-items:flex-end;justify-content:center;">
+    <div id="lifeEvBox" onclick="event.stopPropagation()" style="width:100%;max-width:440px;max-height:88vh;overflow:auto;border-radius:24px 24px 0 0;padding:18px 18px 26px;"></div>
   </div>
   <div id="specZoomModal" onclick="event.stopPropagation()" style="display:none;position:fixed;inset:0;z-index:61;flex-direction:column;">
     <div style="display:flex;align-items:center;justify-content:space-between;padding:12px 14px 8px;">
@@ -9946,6 +9994,183 @@
         `<span><i style="border:1.2px solid ${t.accent};background:none;border-radius:6px;width:16px"></i>지난 진료 · 오늘</span>` +
         (line ? `<span style="width:100%;text-align:center">칸 안: 왼쪽 0시 · 가운데 줄 12시 · 오른쪽 24시, 파란 줄은 ○</span>` : `<span style="width:100%;text-align:center">하루에 여러 번이면 오래 이어진 기분일수록 진하게</span>`);
     }
+
+    // ── 1.2.14 새 그래프 (스펙트럼 아래). 지금 그래프는 그대로 두고 덧붙임. 근거·취지: docs/RESEARCH_graphs.md ──
+    // 일 (사용자 11.27 "3번이 맞지 않을까?"): 약이 바뀐 날(med)·큰 일(life)을 날짜와 함께. 한 줄은 안 적어도 됨.
+    // lifeguard_life_events: [{ id, date:'YYYY-MM-DD', k:'med'|'life', txt }] — 진료 완료에도 비우지 않음 (긴 기간 라이프 차트)
+    let lifeEvents = (function () { const v = safeJsonParse('lifeguard_life_events', []); return Array.isArray(v) ? v.filter(e => e && e.date && (e.k === 'med' || e.k === 'life')) : []; })();
+    function saveLifeEvents() { try { localStorage.setItem('lifeguard_life_events', JSON.stringify(lifeEvents)); } catch (_) {} }
+    const LIFE_COL = '#b98a5e'; // 큰 일 (밤색)
+    let lifeEvDraft = null;
+    function openLifeEv(e) {
+      if (e && e.stopPropagation) e.stopPropagation();
+      triggerHaptic();
+      lifeEvDraft = { k: 'med', day: 0, date: localDateKey(new Date()), txt: '' };
+      renderLifeEv();
+      const m = document.getElementById('lifeEvSheet'); m.style.display = 'flex';
+      syncBackState();
+    }
+    function closeLifeEv(e) { if (e && e.stopPropagation) e.stopPropagation(); const m = document.getElementById('lifeEvSheet'); if (m) m.style.display = 'none'; lifeEvDraft = null; syncBackState(); }
+    function lifeEvSet(field, v, e) {
+      if (e && e.stopPropagation) e.stopPropagation();
+      const tx = document.getElementById('lifeEvTxt'); if (tx && lifeEvDraft) lifeEvDraft.txt = tx.value;
+      if (field === 'day') { const d = new Date(); d.setDate(d.getDate() - v); lifeEvDraft.day = v; lifeEvDraft.date = localDateKey(d); }
+      else if (field === 'date') { if (!v) return; lifeEvDraft.day = -1; lifeEvDraft.date = v; }
+      else lifeEvDraft[field] = v;
+      triggerHaptic(); renderLifeEv();
+    }
+    function lifeEvLabel(ev) { return (ev.txt || '').trim() || (ev.k === 'med' ? '약 바뀜' : '큰 일'); }
+    function renderLifeEv() {
+      const box = document.getElementById('lifeEvBox'); if (!box || !lifeEvDraft) return;
+      const t = specTheme(), on = t.dark ? '#141718' : '#fff';
+      box.style.background = t.card; box.style.color = t.ink;
+      const chip = (txt, sel, js) => `<button type="button" onclick="${js}" style="flex:1;padding:12px 0;border-radius:14px;font-size:13.5px;font-weight:800;${sel ? `background:${t.accent};color:${on}` : `background:${t.soft};color:${t.accent}`}">${txt}</button>`;
+      const D = lifeEvDraft, today = localDateKey(new Date());
+      const picked = D.day < 0 ? (() => { const d = parseLocalDate(D.date); return d ? `${d.getMonth() + 1}월 ${d.getDate()}일` : '날짜 고르기'; })() : '날짜 고르기';
+      const list = lifeEvents.slice().sort((a, b) => a.date < b.date ? 1 : -1).slice(0, 12);
+      box.innerHTML = `<div style="font-weight:800;font-size:15px;color:${t.accent};margin-bottom:4px">그래프에 일 적기</div>
+        <div style="font-size:11.5px;color:${t.muted};margin-bottom:14px">기분 흐름 옆에 표시돼요. 진료 때 함께 볼 수 있어요.</div>
+        <div style="display:flex;gap:8px;margin-bottom:14px">${chip('◆ 약이 바뀌었어요', D.k === 'med', "lifeEvSet('k','med',event)")}${chip('● 큰 일이 있었어요', D.k === 'life', "lifeEvSet('k','life',event)")}</div>
+        <div style="font-size:12px;font-weight:700;color:${t.muted};margin:0 2px 6px">언제</div>
+        <div style="display:flex;gap:8px;margin-bottom:14px">${chip('오늘', D.day === 0, "lifeEvSet('day',0,event)")}${chip('어제', D.day === 1, "lifeEvSet('day',1,event)")}
+          <label style="flex:1;position:relative;padding:12px 0;border-radius:14px;font-size:13.5px;font-weight:800;text-align:center;${D.day < 0 ? `background:${t.accent};color:${on}` : `background:${t.soft};color:${t.accent}`}">${picked}<input type="date" max="${today}" value="${D.date}" onchange="lifeEvSet('date', this.value, event)" onclick="event.stopPropagation()" style="position:absolute;inset:0;opacity:0;width:100%;height:100%"></label></div>
+        <div style="font-size:12px;font-weight:700;color:${t.muted};margin:0 2px 6px">한 줄 (안 적어도 돼요)</div>
+        <input id="lifeEvTxt" type="text" maxlength="24" value="${escapeHtml(D.txt || '')}" placeholder="${D.k === 'med' ? '예: 아침 약 하나 늘림' : '예: 이사, 가족과 다툼'}" style="width:100%;box-sizing:border-box;border:1px solid ${t.grid};background:transparent;color:${t.ink};border-radius:14px;padding:12px;font-size:16px;margin-bottom:16px;outline:none">
+        <div style="display:flex;gap:8px"><button type="button" onclick="closeLifeEv(event)" style="flex:1;padding:13px 0;border-radius:14px;font-weight:800;background:${t.soft};color:${t.accent}">닫기</button><button type="button" onclick="saveLifeEv(event)" style="flex:2;padding:13px 0;border-radius:14px;font-weight:800;background:${t.accent};color:${on}">적기</button></div>
+        ${list.length ? `<div style="font-size:12px;font-weight:700;color:${t.muted};margin:20px 2px 6px">적은 일 (누르면 지워요)</div>` + list.map(ev => { const d = parseLocalDate(ev.date); return `<button type="button" onclick="delLifeEv('${escapeHtml(String(ev.id))}', event)" style="display:flex;width:100%;align-items:center;gap:8px;padding:9px 4px;border-bottom:1px solid ${t.grid};font-size:13px;text-align:left;color:${t.ink}"><span style="color:${ev.k === 'med' ? t.accent : LIFE_COL};font-size:12px">${ev.k === 'med' ? '◆' : '●'}</span><span style="color:${t.muted};min-width:44px">${d ? `${d.getMonth() + 1}.${d.getDate()}` : ''}</span><span style="flex:1">${escapeHtml(lifeEvLabel(ev))}</span><span style="color:${t.muted}">✕</span></button>`; }).join('') : ''}`;
+    }
+    function saveLifeEv(e) {
+      if (e && e.stopPropagation) e.stopPropagation();
+      if (!lifeEvDraft) return;
+      const tx = document.getElementById('lifeEvTxt'); const txt = (tx ? tx.value : lifeEvDraft.txt || '').trim().slice(0, 24);
+      const id = Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+      lifeEvents.push({ id, date: lifeEvDraft.date, k: lifeEvDraft.k, txt });
+      saveLifeEvents(); cloudUnmarkRemoved('lifeguard_life_events', id);
+      triggerHaptic(); closeLifeEv(); specRenderAll();
+      showToast('그래프에 적었어요.');
+    }
+    function delLifeEv(id, e) {
+      if (e && e.stopPropagation) e.stopPropagation();
+      const ev = lifeEvents.find(x => String(x.id) === id); if (!ev) return;
+      if (!confirm(`'${lifeEvLabel(ev)}'을(를) 지울까요?`)) return;
+      lifeEvents = lifeEvents.filter(x => String(x.id) !== id);
+      saveLifeEvents(); cloudMarkRemoved('lifeguard_life_events', id);
+      triggerHaptic(); renderLifeEv(); specRenderAll();
+    }
+    // 라이프 차트 (NIMH Life Chart를 본뜸): 하루 한 칸. 그날 가장 들뜬 기록은 위로, 가장 가라앉은 기록은 아래로 (평균 아님), 평시만이면 선 위 점.
+    // 아래 '일' 줄: ◆ 약이 바뀐 날 · ● 큰 일 (알약 그림은 쓰지 않음 — 철학 ②). 진료일은 진한 선.
+    function specDrawL(svg, W) {
+      if (!svg) return;
+      const D = specData(), t = specTheme(), mk = specMk(svg); svg.textContent = '';
+      const n = D.drawDays, L = 44, R = W - 10, w = R - L, dw = w / n, long = n > 60;
+      const half = 44, yTop = 8, yMid = yTop + half, yEv = yMid + half + 14, yLab = yEv + 19, H = yLab + (long ? 6 : 22);
+      const fs = 8.5, lab = (x, y, str, a, c) => { const el = mk('text', { x, y, 'text-anchor': a || 'middle', 'font-size': fs, fill: c || t.muted, 'font-weight': 700 }); el.textContent = str; return el; };
+      svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+      const past = Math.min(w, (D.T1 - D.T0) / (D.TE - D.T0) * w);
+      mk('rect', { x: L, y: yTop, width: past, height: half * 2, rx: 9, fill: t.empty });
+      [2, 1, -1, -2].forEach(v => mk('line', { x1: L, x2: L + past, y1: yMid - v * half / 2, y2: yMid - v * half / 2, stroke: t.grid, 'stroke-width': .6, 'stroke-dasharray': '2 3' }));
+      mk('line', { x1: L, x2: L + past, y1: yMid, y2: yMid, stroke: t.muted, 'stroke-width': 1 });
+      lab(L - 5, yTop + 10, '들뜸', 'end'); lab(L - 5, yMid + 3, '평시', 'end'); lab(L - 5, yMid + half - 4, '가라앉음', 'end');
+      const days = Array.from({ length: n }, () => []);
+      const dayIdx = (ms) => { const d = new Date(ms); d.setHours(0, 0, 0, 0); return Math.round((d.getTime() - D.T0) / 86400000); };
+      D.recs.forEach(r => { const i = dayIdx(r.t); if (i >= 0 && i < n) days[i].push(r.s); });
+      const bw = Math.max(1, Math.min(dayBarWidth(dw, 1), dw - (long ? 0.4 : 2)));
+      days.forEach((ss, i) => {
+        if (!ss.length) return;
+        const cx = L + (i + .5) * dw, hi = Math.max(...ss), lo = Math.min(...ss);
+        if (hi > 0) mk('rect', { x: cx - bw / 2, y: yMid - hi * half / 2, width: bw, height: hi * half / 2, rx: Math.min(2, bw / 2), fill: moodColor(hi) });
+        if (lo < 0) mk('rect', { x: cx - bw / 2, y: yMid, width: bw, height: -lo * half / 2, rx: Math.min(2, bw / 2), fill: moodColor(lo) });
+        if (hi <= 0 && lo >= 0) mk('circle', { cx, cy: yMid, r: long ? 1.2 : 2.4, fill: moodColor(0), stroke: long ? 'none' : t.muted, 'stroke-width': .6 });
+      });
+      // 진료일
+      (specVisits || new Set()).forEach(v => { const d = parseLocalDate(v); if (!d) return; const i = Math.round((d.getTime() - D.T0) / 86400000); if (i < 0 || i >= n) return;
+        const x = L + i * dw + 0.5; mk('line', { x1: x, x2: x, y1: yTop - 2, y2: yEv + 7, stroke: t.accent, 'stroke-width': 1.6 }); });
+      // 일 줄
+      mk('rect', { x: L, y: yEv - 7, width: w, height: 14, rx: 7, fill: t.soft });
+      lab(L - 5, yEv + 3, '일', 'end');
+      const evs = lifeEvents.map(ev => { const d = parseLocalDate(ev.date); return d ? Object.assign({ i: Math.round((d.getTime() - D.T0) / 86400000) }, ev) : null; })
+        .filter(ev => ev && ev.i >= 0 && ev.i < n).sort((a, b) => a.i - b.i);
+      let lastLabX = -Infinity;
+      evs.forEach(ev => {
+        const cx = L + (ev.i + .5) * dw, col = ev.k === 'med' ? t.accent : LIFE_COL;
+        mk('line', { x1: cx, x2: cx, y1: yTop, y2: yEv - 7, stroke: col, 'stroke-width': 1, 'stroke-dasharray': '3 2', opacity: .8 });
+        if (ev.k === 'med') mk('rect', { x: cx - 4.5, y: yEv - 4.5, width: 9, height: 9, transform: `rotate(45 ${cx} ${yEv})`, fill: col });
+        else mk('circle', { cx, cy: yEv, r: 4.5, fill: col });
+        if (!long) { // 이름표는 겹치지 않을 때만 (겹치면 아래 줄로 한 번 내림)
+          const str = lifeEvLabel(ev), half_w = str.length * 4.6 + 2;
+          const x = Math.max(L + half_w, Math.min(R - half_w, cx));
+          const y = x - half_w < lastLabX ? yLab + 10 : yLab;
+          lab(x, y, str, 'middle', t.ink); if (y === yLab) lastLabX = x + half_w;
+        }
+      });
+      // 날짜
+      const ticks = long ? [] : (n <= 10 ? Array.from({ length: n }, (_, i) => i) : [0, 7, 14, 21, 28, 35, 42, 49, 56].filter(i => i < n - 3).concat([n - 1]));
+      ticks.forEach(i => lab(L + (i + .5) * dw, H - 1, specMD(D.d1, i)));
+      if (long) { // 달마다
+        for (let i = 0; i < n; i++) { const d = new Date(D.d1); d.setDate(D.d1.getDate() + i); if (d.getDate() === 1) lab(L + i * dw, yLab, `${d.getMonth() + 1}월`, 'start'); }
+      }
+      const leg = document.getElementById('specLegL');
+      if (leg) leg.innerHTML = `<span><i style="background:${t.accent};transform:rotate(45deg);width:8px;height:8px;border-radius:1px"></i>약이 바뀐 날</span><span><i style="background:${LIFE_COL};border-radius:50%"></i>큰 일</span><span><i style="background:${t.accent};width:3px"></i>진료일</span>`;
+    }
+    // 잠 시각 (수면 일지·액토그램을 본뜸): 잠은 양만큼 '언제 자고 언제 깨는지가 고른지'가 중요 (docs/RESEARCH_graphs.md 2번)
+    // 가: 날마다 한 줄 (저녁 6시 → 다음 날 오후 4시) + 평소 띠(가운데값 앞뒤 1시간) · 나: 잠든 때·깬 때 두 선
+    // 평소 = 그 기간 밤잠의 가운데값(평균 아님). 점수·숫자 판정은 하지 않음.
+    function specDrawS(svg, W, variant) {
+      if (!svg) return;
+      const D = specData(), t = specTheme(), mk = specMk(svg); svg.textContent = '';
+      const n = D.diffDays, F = 18 * 60, SPAN = 22 * 60, L = 34, R = W - 8, w = R - L;
+      const fs = 8.5, lab = (x, y, str, a, c) => { const el = mk('text', { x, y, 'text-anchor': a || 'middle', 'font-size': fs, fill: c || t.muted, 'font-weight': 700 }); el.textContent = str; };
+      const rel = (ms, i) => (ms - (D.T0 + (i - 1) * 86400000 + F * 60000)) / 60000; // i날 아침에 깬 잠 = i-1날 저녁 6시부터
+      const rows = [];
+      for (let i = 0; i < n; i++) rows.push(D.sleeps.filter(z => z.k !== 'wake').map(z => ({ a: rel(z.a, i), b: rel(z.b, i), k: z.k })).filter(z => z.b > 0 && z.a < SPAN));
+      const night = rows.map(r => r.filter(z => z.k === 'night').sort((x, y) => (y.b - y.a) - (x.b - x.a))[0] || null);
+      const med = (arr) => { const v = arr.filter(x => x != null).sort((a, b) => a - b); return v.length ? v[Math.floor(v.length / 2)] : null; };
+      const mBed = med(night.map(z => z && z.a)), mUp = med(night.map(z => z && z.b));
+      const hh = (m) => { const x = ((Math.round(m / 10) * 10 + F) % 1440 + 1440) % 1440; return `${Math.floor(x / 60)}:${String(x % 60).padStart(2, '0')}`; };
+      const nightCol = t.dark ? '#8d9799' : '#9aa6a8', OFF = '#d9824f';
+      const leg = document.getElementById(variant === 'a' ? 'specLegS1' : 'specLegS2');
+      if (!night.some(Boolean)) { svg.setAttribute('viewBox', `0 0 ${W} 40`); lab(W / 2, 24, '시각으로 적은 잠이 아직 없어요'); if (leg) leg.innerHTML = ''; return; }
+      if (variant === 'a') {
+        const rh = n <= 60 ? 7 : Math.max(1.5, 420 / n), top = 18, H = top + n * rh + 18;
+        const X = (m) => L + Math.max(0, Math.min(SPAN, m)) / SPAN * w;
+        svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+        [mBed, mUp].forEach(m => { mk('rect', { x: X(m - 60), y: top - 4, width: X(m + 60) - X(m - 60), height: n * rh + 8, rx: 6, fill: t.accent, opacity: .10 });
+          mk('line', { x1: X(m), x2: X(m), y1: top - 4, y2: top + n * rh + 4, stroke: t.accent, 'stroke-width': .8, 'stroke-dasharray': '2 2', opacity: .6 }); });
+        lab(X(mBed), top - 7, `평소 잠드는 때 ${hh(mBed)}쯤`, 'middle', t.accent); lab(X(mUp), top - 7, `평소 깨는 때 ${hh(mUp)}쯤`, 'middle', t.accent);
+        const vis = specVisits || new Set();
+        rows.forEach((segs, i) => {
+          const y = top + i * rh;
+          mk('rect', { x: L, y: y + .25, width: w, height: Math.max(.5, rh - .5), fill: t.empty, opacity: .5 });
+          segs.forEach(z => {
+            mk('rect', { x: X(z.a), y: y + .5, width: Math.max(1, X(z.b) - X(z.a)), height: Math.max(.8, rh - 1), rx: Math.min(1.5, rh / 3), fill: z.k === 'nap' ? t.sleep : nightCol });
+            if (z === night[i] && rh >= 4) [[z.a, mBed], [z.b, mUp]].forEach(([v, m]) => { if (Math.abs(v - m) > 60) mk('circle', { cx: X(v), cy: y + rh / 2, r: Math.min(2.2, rh / 2.6), fill: OFF }); });
+          });
+          const d = new Date(D.d1); d.setDate(D.d1.getDate() + i);
+          if (vis.has(localDateKey(d)) && i > 0) mk('line', { x1: L, x2: R, y1: y, y2: y, stroke: t.accent, 'stroke-width': 1.2 });
+          if (n <= 60 ? i % 7 === 0 : d.getDate() === 1) lab(L - 4, y + Math.max(rh, 7) - .5, n <= 60 ? specMD(D.d1, i) : `${d.getMonth() + 1}월`, 'end');
+        });
+        [0, 180, 360, 540, 720, 900, 1080].forEach(m => lab(X(m), H - 4, hh(m)));
+        if (leg) leg.innerHTML = `<span><i style="background:${nightCol}"></i>밤잠</span><span><i style="background:${t.sleep}"></i>낮잠</span><span><i style="background:${t.accent};opacity:.25"></i>평소 앞뒤 1시간</span>` + (rh >= 4 ? `<span><i style="background:${OFF};border-radius:50%"></i>평소와 1시간 넘게 다름</span>` : '');
+      } else {
+        const Hc = 150, yT = 8, H = Hc + 34; svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+        const lo = 20 * 60 - F, hi = 12 * 60 + 1440 - F; // 저녁 8시 ~ 낮 12시
+        const Y = (m) => yT + (Math.max(lo, Math.min(hi, m)) - lo) / (hi - lo) * Hc, dx = w / n, CX = (i) => L + (i + .5) * dx;
+        mk('rect', { x: L, y: yT, width: w, height: Hc, rx: 9, fill: t.empty });
+        [22, 0, 2, 4, 6, 8, 10, 12].forEach(h => { const y = Y(((h * 60 - F) % 1440 + 1440) % 1440); mk('line', { x1: L, x2: R, y1: y, y2: y, stroke: t.grid, 'stroke-width': .6 }); lab(L - 4, y + 3, `${h}시`, 'end'); });
+        [mBed, mUp].forEach(m => mk('rect', { x: L, y: Y(m - 60), width: w, height: Y(m + 60) - Y(m - 60), fill: t.accent, opacity: .09 }));
+        (specVisits || new Set()).forEach(v => { const d = parseLocalDate(v); if (!d) return; const i = Math.round((d.getTime() - D.T0) / 86400000); if (i <= 0 || i >= n) return; mk('line', { x1: L + i * dx, x2: L + i * dx, y1: yT, y2: yT + Hc, stroke: t.accent, 'stroke-width': 1.2 }); });
+        const r = n <= 60 ? 2 : 1.1, sw = n <= 60 ? 1.6 : 1;
+        [['a', '#7b8fb8'], ['b', '#d9a24f']].forEach(([key, col]) => {
+          let p = '', pen = false;
+          night.forEach((z, i) => { if (!z) { pen = false; return; } p += (pen ? 'L' : 'M') + CX(i).toFixed(1) + ',' + Y(z[key]).toFixed(1); pen = true; });
+          mk('path', { d: p, fill: 'none', stroke: col, 'stroke-width': sw, 'stroke-linejoin': 'round' });
+          night.forEach((z, i) => { if (z) mk('circle', { cx: CX(i), cy: Y(z[key]), r, fill: col }); });
+        });
+        if (n <= 60) { const tk = n <= 10 ? Array.from({ length: n }, (_, i) => i) : [0, 7, 14, 21, 28, 35, 42, 49, 56].filter(i => i < n); tk.forEach(i => lab(CX(i), H - 12, specMD(D.d1, i))); }
+        else for (let i = 0; i < n; i++) { const d = new Date(D.d1); d.setDate(D.d1.getDate() + i); if (d.getDate() === 1) lab(CX(i), H - 12, `${d.getMonth() + 1}월`, 'start'); }
+        if (leg) leg.innerHTML = `<span><i style="background:#7b8fb8"></i>잠든 때</span><span><i style="background:#d9a24f"></i>깬 때</span><span><i style="background:${t.accent};opacity:.25"></i>평소 앞뒤 1시간</span>`;
+      }
+    }
     function specRenderAll() { return specWithRange(specRenderAllInner); }
     // ── 스펙트럼 보내기 (1.2.13, 사용자 11.27 "응 보내기로 볼 수 있게 해") ──
     // 지금 고른 기간(이번 진료·3개월·1년·전부)의 A(기분 띠와 잠)와 C(하루 한 줄)를 사진 한 장으로.
@@ -10038,6 +10263,9 @@
       specDrawC(document.getElementById('specC'), w('specC'), false, false);
       specDrawC(document.getElementById('specV'), w('specV'), false, true);
       specLegend('specLegA', false); specLegend('specLegC', false); specLegend('specLegV', false);
+      specDrawL(document.getElementById('specL'), w('specL'));
+      specDrawS(document.getElementById('specS1'), w('specS1'), 'a');
+      specDrawS(document.getElementById('specS2'), w('specS2'), 'b');
     }
     function specZoom(kind, e) {
       if (e && e.stopPropagation) e.stopPropagation();
