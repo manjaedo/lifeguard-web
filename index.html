@@ -724,7 +724,12 @@
              시각을 모르는 날(숫자로 적음·워치)은 띠 대신 잔 시간만 숫자로 -->
         <div id="reportSleepCard" class="bg-white rounded-xl p-3 border border-gray-100 shadow-sm mb-3 transition-colors" style="display: none;">
           <div class="flex justify-between items-center text-[10px] font-semibold mb-1">
-            <span id="sleepChartLabel" class="text-[#597075]">잠</span>
+            <span class="flex items-center gap-2"><span id="sleepChartLabel" class="text-[#597075]">잠</span>
+              <!-- 1.2.14 (사용자 12.1 "잠 그래프도 스위치를 둬서 꺾은선으로 밤잠 시작 시각 하나, 아침에 깬 시각 하나"): 띠 / 선 -->
+              <span id="sleepModeSwitch" class="inline-flex rounded-full overflow-hidden" style="border:1px solid rgba(89,112,117,.35)" role="group" aria-label="잠 그래프 모양">
+                <button type="button" data-v="band" onclick="setSleepChartMode('band', event)" class="px-1.5 py-[1px] text-[9.5px] font-bold">띠</button>
+                <button type="button" data-v="line" onclick="setSleepChartMode('line', event)" class="px-1.5 py-[1px] text-[9.5px] font-bold">선</button>
+              </span></span>
             <span id="sleepChartLegend" class="font-normal opacity-70 flex items-center gap-2"></span>
           </div>
           <!-- 높이는 기분 그래프(h-24, 세로 90)와 같은 배율이 되게: 날짜 칸이 위아래로 맞는다 -->
@@ -5143,12 +5148,34 @@
     // 잠 띠 그리기 (1.2.8): 함께 보기 '잠' 칸 · 크게 보기 · 보내기 사진이 같이 쓴다.
     // o = { mk(tag, attrs, parent), axis(눈금 놓을 곳), bands(띠 놓을 곳), days(reportActivityDays), cx(i) 칸 가운데, dayW,
     //       T, B(위·아래), labelX, labelSize, lineX0, lineX1, color, light, selectedKey }
+    // 1.2.14 (사용자 12.1): 잠 그래프 모양 — 'band' 띠(잔 때 세로 띠) / 'line' 선(잠든 시각·일어난 시각 꺾은선, 그래프 실험실 '잠 시각 나'처럼)
+    let sleepChartMode = (function() { try { return localStorage.getItem('lifeguard_sleep_chart') === 'line' ? 'line' : 'band'; } catch (_) { return 'band'; } })();
+    const SLEEP_LINE_BED = '#7b8fb8', SLEEP_LINE_UP = '#d9a24f'; // 그래프 색 '칼라'일 때 (흑백이면 테마 한 색: 잠든 때 실선, 일어난 때 점선)
+    function setSleepChartMode(m, e) {
+      if (e && e.stopPropagation) e.stopPropagation();
+      sleepChartMode = m === 'line' ? 'line' : 'band';
+      try { localStorage.setItem('lifeguard_sleep_chart', sleepChartMode); } catch (_) {}
+      triggerHaptic();
+      updateSleepModeSwitch();
+      renderActivityData();
+      if (chartZoomState) drawChartZoom();
+    }
+    function updateSleepModeSwitch() {
+      const dark = getEffectiveTheme(currentTheme) === 'dark', acc = dark ? '#9ec0c4' : '#597075';
+      const box = document.getElementById('sleepModeSwitch'); if (box) box.style.borderColor = dark ? 'rgba(158,192,196,.4)' : 'rgba(89,112,117,.35)';
+      document.querySelectorAll('#sleepModeSwitch button').forEach(b => {
+        const on = b.dataset.v === sleepChartMode;
+        b.style.background = on ? acc : 'transparent'; b.style.color = on ? (dark ? '#141718' : '#ffffff') : acc;
+        b.setAttribute('aria-pressed', on ? 'true' : 'false');
+      });
+    }
+    function sleepLineColors(o) { return chartColorOn ? [SLEEP_LINE_BED, SLEEP_LINE_UP] : [o.color, o.color]; }
     function drawSleepStrip(o) {
-      const WAKE = '#D99A6C';
       const rel = (m) => ((m - 18 * 60) % 1440 + 1440) % 1440; // 오후 6시를 0으로
       const span = (x) => { const a = rel(x.start); let b = rel(x.end); if (b <= a) b = Math.min(1440, a + sleepDur(x)); return [a, b]; };
+      const line = sleepChartMode === 'line';
       let lo = 180, hi = 900; // 적어도 오후 9시~오전 9시
-      o.days.forEach(d => (d.segs || []).forEach(x => { const [a, b] = span(x); lo = Math.min(lo, a); hi = Math.max(hi, b); }));
+      o.days.forEach(d => (d.segs || []).forEach(x => { if (line && x.kind !== 'night') return; const [a, b] = span(x); lo = Math.min(lo, a); hi = Math.max(hi, b); }));
       lo = Math.max(0, Math.floor(lo / 180) * 180); hi = Math.min(1440, Math.ceil(hi / 180) * 180);
       const T = o.T, B = o.B;
       const y = (r) => T + (Math.min(hi, Math.max(lo, r)) - lo) / (hi - lo) * (B - T);
@@ -5162,18 +5189,58 @@
         }
       }
       const bandW = o.bandW || Math.min(o.maxBand || 9, Math.max(1.6, o.dayW * 0.62));
+      if (line) {
+        // 선: 날마다 밤잠의 잠든 시각·일어난 시각 두 점, 이웃한 날끼리 잇는다 (기록 없는 날에서 끊김). 옅은 띠 = 평소(가운데값) 앞뒤 1시간
+        const pts = o.days.map(rec => { const n = rec && rec.segs ? rec.segs.find(x => x.kind === 'night') : null; if (!n) return null; const [a, b] = span(n); return { a, b }; });
+        const med = (arr) => { const v = arr.filter(x => x != null).sort((p, q) => p - q); return v.length ? v[Math.floor(v.length / 2)] : null; };
+        const mA = med(pts.map(p => p && p.a)), mB = med(pts.map(p => p && p.b));
+        [mA, mB].forEach(m => { if (m == null) return; const y1 = y(m - 60), y2 = y(m + 60); o.mk('rect', { x: o.lineX0, y: y1.toFixed(1), width: o.lineX1 - o.lineX0, height: Math.max(0, y2 - y1).toFixed(1), fill: o.color, opacity: 0.07 }, o.bands); });
+        const [cBed, cUp] = sleepLineColors(o), r = Math.max(1.3, Math.min(3.2, bandW / 2.6)), sw = Math.max(1, Math.min(2.2, bandW / 5));
+        // 1.2.14 (사용자 12.1 "꺾은선 가운데를 옅은 색으로 칠해서 잠잔 시간임을 알려주면 좋겠음"): 두 선 사이 = 잔 시간, 옅게 칠함. 기록이 이어진 날끼리 한 덩어리, 하루뿐이면 좁은 칸
+        { const runs = []; let cur = null;
+          pts.forEach((p, i) => { if (!p) { cur = null; return; } if (!cur) runs.push(cur = []); cur.push(i); });
+          runs.forEach(run => {
+            const xs = run.map(i => o.cx(i)), w = run.length === 1 ? Math.max(1.5, o.dayW * 0.3) : 0;
+            const top = run.map((i, j) => `${(xs[j] - (j === 0 ? w : 0)).toFixed(2)},${y(pts[i].a).toFixed(2)}`);
+            if (w) top.push(`${(xs[0] + w).toFixed(2)},${y(pts[run[0]].a).toFixed(2)}`);
+            const bot = run.map((i, j) => `${xs[j].toFixed(2)},${y(pts[i].b).toFixed(2)}`).reverse();
+            if (w) { bot.length = 0; bot.push(`${(xs[0] + w).toFixed(2)},${y(pts[run[0]].b).toFixed(2)}`, `${(xs[0] - w).toFixed(2)},${y(pts[run[0]].b).toFixed(2)}`); }
+            o.mk('polygon', { points: top.concat(bot).join(' '), fill: chartColorOn ? cBed : o.color, opacity: chartColorOn ? 0.18 : 0.13, stroke: 'none' }, o.bands);
+          }); }
+        // 1.2.14 (사용자 12.1 "깬 때는 동그라미… 줄이 보이니 보이지 않게 / 칼라일 때도 모양은 똑같이 색깔은 다르게"):
+        // 선은 동그라미 테두리에서 멈춘다(속 빈 동그라미 안으로 줄이 지나가지 않게). 일어난 때 = 점선 + 속 빈 동그라미, 칼라·흑백 모양 같음
+        [['a', cBed, ''], ['b', cUp, `${(sw * 2.5).toFixed(1)},${(sw * 1.6).toFixed(1)}`]].forEach(([k, col, dash]) => {
+          let d = '';
+          const gap = r + sw * 0.4;
+          pts.forEach((p, i) => { const q = pts[i - 1]; if (!p || !q) return;
+            const x1 = o.cx(i - 1), y1 = y(q[k]), x2 = o.cx(i), y2 = y(p[k]), L = Math.hypot(x2 - x1, y2 - y1);
+            if (L <= gap * 2) return; const ux = (x2 - x1) / L, uy = (y2 - y1) / L;
+            d += `M${(x1 + ux * gap).toFixed(2)},${(y1 + uy * gap).toFixed(2)}L${(x2 - ux * gap).toFixed(2)},${(y2 - uy * gap).toFixed(2)}`; });
+          if (d) o.mk('path', { d, fill: 'none', stroke: col, 'stroke-width': sw.toFixed(2), 'stroke-linejoin': 'round', 'stroke-linecap': 'round', 'stroke-dasharray': dash, opacity: 0.9 }, o.bands);
+          pts.forEach((p, i) => { if (!p) return; const sel = o.days[i].date === o.selectedKey;
+            o.mk('circle', { cx: o.cx(i).toFixed(2), cy: y(p[k]).toFixed(2), r: (sel ? r * 1.35 : r).toFixed(2), fill: col, 'fill-opacity': k === 'b' ? 0 : 1, stroke: col, 'stroke-width': (sw * 0.8).toFixed(2) }, o.bands); });
+        });
+        o.days.forEach((rec, i) => { if (rec && rec.date === o.selectedKey && o.highlight) o.mk('rect', { x: (o.cx(i) - o.dayW / 2 + 0.3).toFixed(2), y: T - 3, width: (o.dayW - 0.6).toFixed(2), height: B - T + 6, rx: 2, fill: o.color, opacity: 0.07 }, o.bands); });
+        return;
+      }
       o.days.forEach((rec, i) => {
         if (!rec || rec.sleep_min === null || rec.sleep_min === undefined) return;
         const cx = o.cx(i);
         const selected = rec.date === o.selectedKey;
         const tone = chartColorOn ? moodColorAt(rec.sleep_min / 60 - 6, o.light) : o.color;
         if (rec.segs && rec.segs.length) {
-          rec.segs.slice().sort((a, b) => (a.kind === 'wake') - (b.kind === 'wake')).forEach(x => {
-            const [a, b] = span(x);
-            const y1 = y(a), y2 = Math.max(y(b), y1 + 1.2);
-            if (x.kind === 'wake') o.mk('rect', { x: (cx - bandW / 2 - 0.6).toFixed(2), y: y1.toFixed(2), width: (bandW + 1.2).toFixed(2), height: Math.max(1.6, y2 - y1).toFixed(2), rx: 0.8, fill: WAKE, opacity: 0.95 }, o.bands);
-            else { const el = o.mk('rect', { x: (cx - bandW / 2).toFixed(2), y: y1.toFixed(2), width: bandW.toFixed(2), height: (y2 - y1).toFixed(2), rx: Math.min(2, bandW / 2).toFixed(2),
-              fill: tone, opacity: x.kind === 'nap' ? 0.32 : (selected ? 0.95 : (chartColorOn ? 0.8 : 0.62)) }, o.bands); if (x.kind !== 'nap') moodEdgeEl(el); }
+          // 1.2.14 (사용자 12.1 "깬 시간을 주홍색으로 칠하고 있는데. 이걸 아무것도 칠하게 하지 마"): 밤중에 깬 때는 칠하지 않고 비워 둔다 (밤잠 띠에서 도려냄)
+          const wakes = rec.segs.filter(x => x.kind === 'wake').map(span);
+          rec.segs.forEach(x => {
+            if (x.kind === 'wake') return;
+            let pieces = [span(x)];
+            if (x.kind === 'night') wakes.forEach(([wa, wb]) => { pieces = pieces.flatMap(([a, b]) => (wb <= a || wa >= b) ? [[a, b]] : [[a, wa], [wb, b]].filter(([p, q]) => q - p > 0)); });
+            pieces.forEach(([a, b]) => {
+              const y1 = y(a), y2 = Math.max(y(b), y1 + 1.2);
+              const el = o.mk('rect', { x: (cx - bandW / 2).toFixed(2), y: y1.toFixed(2), width: bandW.toFixed(2), height: (y2 - y1).toFixed(2), rx: Math.min(2, bandW / 2, (y2 - y1) / 2).toFixed(2),
+                fill: tone, opacity: x.kind === 'nap' ? 0.32 : (selected ? 0.95 : (chartColorOn ? 0.8 : 0.62)) }, o.bands);
+              if (x.kind !== 'nap') moodEdgeEl(el);
+            });
           });
         } else {
           // 시각 모름(숫자로 적음·워치): 띠를 지어내지 않고 잔 시간만 숫자로
@@ -5201,7 +5268,6 @@
       const mk = (tag, attrs) => { const el = document.createElementNS(SVG_NS, tag); Object.entries(attrs).forEach(([k, v]) => el.setAttribute(k, String(v))); return el; };
       const chartPathEl = document.getElementById('chartPath');
       const color = (chartPathEl && chartPathEl.getAttribute('stroke')) || '#597075';
-      const WAKE = '#D99A6C';
       const { d1, diffDays, drawDays } = getReportRange();
       const X0 = 22, X1 = 254;
       const dayW = (X1 - X0) / drawDays;
@@ -5215,9 +5281,15 @@
       const fmtD = (k) => { const d = parseLocalDate(k); return `${d.getMonth() + 1}.${d.getDate()}`; };
       const sl0 = document.getElementById('sleepChartStart'); if (sl0) sl0.textContent = fmtD(dayKey(0));
       const legend = document.getElementById('sleepChartLegend');
-      if (legend) legend.innerHTML = `<span class="flex items-center gap-1"><i style="display:inline-block;width:6px;height:10px;border-radius:2px;background:${color};opacity:.65"></i>잔 때</span>` +
-        `<span class="flex items-center gap-1"><i style="display:inline-block;width:8px;height:4px;border-radius:1px;background:${WAKE}"></i>깬 때</span>` +
-        `<span class="flex items-center gap-1"><i style="display:inline-block;width:6px;height:10px;border-radius:2px;background:${color};opacity:.3"></i>낮잠</span>`;
+      updateSleepModeSwitch();
+      if (legend) {
+        if (sleepChartMode === 'line') { const [cb, cu] = sleepLineColors({ color });
+          legend.innerHTML = `<span class="flex items-center gap-1"><i style="display:inline-block;width:7px;height:7px;border-radius:50%;background:${cb}"></i>잠든 때</span>` +
+            `<span class="flex items-center gap-1"><i style="display:inline-block;width:9px;height:7px;border-radius:2px;background:${chartColorOn ? cb : color};opacity:${chartColorOn ? .3 : .22}"></i>잔 시간</span>` +
+            `<span class="flex items-center gap-1"><i style="display:inline-block;width:7px;height:7px;border-radius:50%;background:transparent;border:1.5px solid ${cu};box-sizing:border-box"></i>일어난 때</span>`; }
+        else legend.innerHTML = `<span class="flex items-center gap-1"><i style="display:inline-block;width:6px;height:10px;border-radius:2px;background:${color};opacity:.65"></i>잔 때</span>` +
+          `<span class="flex items-center gap-1"><i style="display:inline-block;width:6px;height:10px;border-radius:2px;background:${color};opacity:.3"></i>낮잠</span>`;
+      }
       // 고른 날(없으면 가장 최근 잠)의 숫자
       const detail = document.getElementById('sleepChartDetail');
       if (detail) {
@@ -6555,11 +6627,15 @@
         y += 28;
         const avg = sleepVals.length ? Math.round(sleepVals.reduce((a, d) => a + d.sleep_min, 0) / sleepVals.length) : null;
         cardHead(sleepCardH, '잠', avg !== null ? `평균 ${formatSleepMin(avg)} · ${sleepVals.length}일 기록` : '');
-        // 함께 보기와 같은 알림표: 잔 때 · 깬 때 · 낮잠
+        // 함께 보기와 같은 알림표: 띠면 잔 때 · 낮잠 (1.2.14: 깬 때는 칠하지 않아 뺌), 선이면 잠든 때 · 일어난 때 · 잔 시간(두 선 사이)
         let lx = PAD + 40; const ly = y + HEAD + 12;
         ctx.font = font(24);
-        [['잔 때', ACCENT, 0.62, 12, 22], ['깬 때', '#D99A6C', 1, 18, 8], ['낮잠', ACCENT, 0.32, 12, 22]].forEach(([label, col, op, w, h]) => {
-          ctx.globalAlpha = op; rr(lx, ly - 4 - h / 2 - 4, w, h, 3, col); ctx.globalAlpha = 1;
+        const [lcB, lcU] = sleepLineColors({ color: ACCENT });
+        (sleepChartMode === 'line' ? [['잠든 때', lcB, 1, 14, 14], ['일어난 때', lcU, 1, 14, 14], ['잔 시간', chartColorOn ? lcB : ACCENT, chartColorOn ? 0.3 : 0.22, 20, 14]] : [['잔 때', ACCENT, 0.62, 12, 22], ['낮잠', ACCENT, 0.32, 12, 22]]).forEach(([label, col, op, w, h]) => {
+          ctx.globalAlpha = op;
+          if (label === '일어난 때') { ctx.beginPath(); ctx.arc(lx + w / 2, ly - 8, w / 2 - 1.5, 0, Math.PI * 2); ctx.strokeStyle = col; ctx.lineWidth = 3; ctx.stroke(); } // 속 빈 동그라미 (그래프와 같게)
+          else rr(lx, ly - 4 - h / 2 - 4, w, h, sleepChartMode === 'line' && label !== '잔 시간' ? 7 : 3, col);
+          ctx.globalAlpha = 1;
           lx += w + 10;
           ctx.fillStyle = SUB; ctx.fillText(label, lx, ly); lx += ctx.measureText(label).width + 28;
         });
