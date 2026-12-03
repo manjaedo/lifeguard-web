@@ -300,7 +300,8 @@
       transition: opacity 550ms cubic-bezier(0.32, 0.72, 0, 1);
     }
     .memo-wrapper {
-      max-height: 120px;
+      /* 1.2.14 (사용자 12.3 "글이 길어지면 6줄부터는 깨져서 나옴"): 예전엔 120px에서 잘림 → 평소엔 높이 제한 없음. 지울 때만 그때 높이를 적어 두고 줄인다 */
+      max-height: none;
       transition: max-height 0.3s cubic-bezier(0.2, 0.8, 0.2, 1), opacity 0.28s ease, margin 0.3s ease;
       will-change: max-height, opacity, margin;
     }
@@ -604,7 +605,14 @@
         <div id="chartZoomScroll" class="flex-1 w-full overflow-y-auto" style="touch-action: none; overscroll-behavior: contain;">
           <svg id="chartZoomSvg" class="w-full" style="display:block; touch-action: none;"></svg>
           <div id="chartZoomSleepWrap" style="display:none;">
-            <div class="zoom-panel-title px-5 pt-3 text-sm font-bold"></div>
+            <!-- 1.2.14: 크게 보기의 잠에도 [띠 | 선] (작은 카드와 같은 것) -->
+            <div class="flex items-center justify-between px-5 pt-3 gap-3">
+              <div class="zoom-panel-title text-sm font-bold"></div>
+              <div id="chartZoomSleepSwitch" class="flex items-center rounded-full p-0.5 text-[13px] font-semibold shrink-0" style="background: rgba(127,167,170,0.14);" role="group" aria-label="잠 그래프 모양">
+                <button type="button" data-v="band" onclick="setSleepChartMode('band', event)" class="px-3 py-1 rounded-full transition">띠</button>
+                <button type="button" data-v="line" onclick="setSleepChartMode('line', event)" class="px-3 py-1 rounded-full transition">선</button>
+              </div>
+            </div>
             <svg id="chartZoomSleepSvg" class="w-full" style="display:block;"></svg>
           </div>
           <div id="chartZoomStepsWrap" style="display:none;">
@@ -723,14 +731,15 @@
         <!-- 잠 (1.2.8, 사용자 요청: 따로 그려 줘): 날마다 세로 띠로 잠든~깬 시각. 깬 때는 주황 점, 낮잠은 옅은 띠.
              시각을 모르는 날(숫자로 적음·워치)은 띠 대신 잔 시간만 숫자로 -->
         <div id="reportSleepCard" class="bg-white rounded-xl p-3 border border-gray-100 shadow-sm mb-3 transition-colors" style="display: none;">
-          <div class="flex justify-between items-center text-[10px] font-semibold mb-1">
-            <span class="flex items-center gap-2"><span id="sleepChartLabel" class="text-[#597075]">잠</span>
-              <!-- 1.2.14 (사용자 12.1 "잠 그래프도 스위치를 둬서 꺾은선으로 밤잠 시작 시각 하나, 아침에 깬 시각 하나"): 띠 / 선 -->
-              <span id="sleepModeSwitch" class="inline-flex rounded-full overflow-hidden" style="border:1px solid rgba(89,112,117,.35)" role="group" aria-label="잠 그래프 모양">
-                <button type="button" data-v="band" onclick="setSleepChartMode('band', event)" class="px-1.5 py-[1px] text-[9.5px] font-bold">띠</button>
-                <button type="button" data-v="line" onclick="setSleepChartMode('line', event)" class="px-1.5 py-[1px] text-[9.5px] font-bold">선</button>
-              </span></span>
-            <span id="sleepChartLegend" class="font-normal opacity-70 flex items-center gap-2"></span>
+          <!-- 1.2.14 (사용자 12.3 "변환 버튼이 왼쪽에 있는데, 위 기분 기록처럼 보이게 디자인을 통일해.. 위치 크기 확대보기까지 / 잠잔 거랑 낮잠 표시 정보는 삭제해도 됨"):
+               기분 기록 카드와 같은 머리 — 왼쪽 제목, 오른쪽 [띠 | 선 | 크게 보기]. 알림표(잔 때·낮잠)는 뺌 -->
+          <div class="flex justify-between items-center text-[10px] text-[#597075] font-semibold mb-2">
+            <span id="sleepChartLabel" class="text-[#597075]">잠</span>
+            <div id="sleepModeSwitch" class="flex items-center rounded-full p-0.5 text-[10px] font-semibold" style="background: rgba(127,167,170,0.14);" role="group" aria-label="잠 그래프 모양">
+              <button type="button" data-v="band" onclick="setSleepChartMode('band', event)" class="px-2 py-0.5 rounded-full transition">띠</button>
+              <button type="button" data-v="line" onclick="setSleepChartMode('line', event)" class="px-2 py-0.5 rounded-full transition">선</button>
+              <button type="button" onclick="openChartZoom(event, 'sleep')" aria-label="잠 그래프 크게 보기" class="sleep-zoom-btn px-2 py-0.5 rounded-full transition flex items-center"><svg viewBox="0 0 16 16" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9.5 2.5h4v4M13.5 2.5 9 7M6.5 13.5h-4v-4M2.5 13.5 7 9"/></svg></button>
+            </div>
           </div>
           <!-- 높이는 기분 그래프(h-24, 세로 90)와 같은 배율이 되게: 날짜 칸이 위아래로 맞는다 -->
           <svg id="sleepChartSvg" class="w-full cursor-pointer" viewBox="0 0 260 110" onclick="selectActivityDay(event, 'sleepChartSvg')" style="display:block; height: calc(6rem * 110 / 90);"></svg>
@@ -804,7 +813,7 @@
 
       <!-- 맨 아래 한 줄 메모 입력창 (1.2.3): 진료 가기 전, 기록을 보면서 할 말을 바로 정리한다.
            화면을 내려도 늘 아래에 붙어 있고, 배경은 테마를 그대로 따른다 -->
-      <div id="reportMemoBar" class="sticky bottom-0 -mx-5 -mb-5 mt-4 px-5 pt-2.5 pb-5" style="background-color: inherit;">
+      <div id="reportMemoBar" class="sticky bottom-0 -mx-5 -mb-5 mt-7 px-5 pt-2.5 pb-5" style="background-color: inherit;">
         <form class="flex items-center gap-1.5" onsubmit="event.preventDefault(); addReportMemo(event);">
           <input id="reportMemoInput" type="text" enterkeyhint="done" autocomplete="off" placeholder="선생님께 드릴 말씀을 적어두세요"
                  onclick="event.stopPropagation()"
@@ -4595,6 +4604,7 @@
       // 1. 현재 높이 고정 (CSS 트랜지션을 위한 명시적 픽셀 높이 부여)
       const currentH = wrapper.offsetHeight;
       wrapper.style.height = currentH + 'px';
+      wrapper.style.maxHeight = currentH + 'px'; void wrapper.offsetHeight; // 줄어드는 움직임의 시작점
       wrapper.style.overflow = 'hidden';
 
       // 2. 카드가 왼쪽으로 경쾌하게 미끄러지며 페이드아웃 (손맛 슬라이드)
@@ -4637,9 +4647,14 @@
       saveDoctorNotes();
       input.value = '';
       renderDoctorNotes();
-      const container = document.getElementById('memoItemsContainer');
-      const last = container && container.lastElementChild;
-      if (last && last.scrollIntoView) last.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+      // 1.2.14 (사용자 12.3 "한줄 추가가 버튼 2개를 가림.. 가리지 않게 깔끔하게 보이도록 스크롤을 좀 내려봐"):
+      // 예전엔 새 말씀만 보일 만큼 내려서 진료 완료·보내기가 아래 입력 칸에 가려짐 → 맨 아래까지 내려 두 단추가 입력 칸 위에 보이게
+      reportScrollToEnd();
+    }
+    function reportScrollToEnd() {
+      const m = document.getElementById('reportModal');
+      if (!m) return;
+      requestAnimationFrame(() => { try { m.scrollTo({ top: m.scrollHeight, behavior: 'smooth' }); } catch (_) { m.scrollTop = m.scrollHeight; } });
     }
 
     function handleMemoBackdropClick(e) {
@@ -5161,13 +5176,18 @@
       if (chartZoomState) drawChartZoom();
     }
     function updateSleepModeSwitch() {
-      const dark = getEffectiveTheme(currentTheme) === 'dark', acc = dark ? '#9ec0c4' : '#597075';
-      const box = document.getElementById('sleepModeSwitch'); if (box) box.style.borderColor = dark ? 'rgba(158,192,196,.4)' : 'rgba(89,112,117,.35)';
-      document.querySelectorAll('#sleepModeSwitch button').forEach(b => {
+      // 1.2.14: 기분 기록 스위치(#chartModeSwitch)와 같은 모양 — 고른 쪽만 그래프 색으로 채움
+      const dark = getEffectiveTheme(currentTheme) === 'dark';
+      const cp = document.getElementById('chartPath');
+      const acc = (cp && cp.getAttribute('stroke')) || (dark ? '#9ec0c4' : '#597075');
+      document.querySelectorAll('#sleepModeSwitch button[data-v], #chartZoomSleepSwitch button[data-v]').forEach(b => {
         const on = b.dataset.v === sleepChartMode;
-        b.style.background = on ? acc : 'transparent'; b.style.color = on ? (dark ? '#141718' : '#ffffff') : acc;
+        b.style.backgroundColor = on ? acc : 'transparent'; b.style.color = on ? (dark ? '#141718' : '#ffffff') : acc;
         b.setAttribute('aria-pressed', on ? 'true' : 'false');
       });
+      const mz = document.querySelector('#chartModeSwitch button[aria-label="그래프 크게 보기"]'); // 크게 보기 단추 색도 기분 카드와 같게
+      const mzc = mz ? getComputedStyle(mz).color : acc;
+      document.querySelectorAll('#sleepModeSwitch .sleep-zoom-btn').forEach(b => { b.style.color = mzc; });
     }
     function sleepLineColors(o) { return chartColorOn ? [SLEEP_LINE_BED, SLEEP_LINE_UP] : [o.color, o.color]; }
     function drawSleepStrip(o) {
@@ -6000,7 +6020,8 @@
     // 두 손가락으로 벌리면 날짜 쪽으로 확대, 두 손가락째 옆으로 밀면 이동 (1.2.6, 사용자 요청).
     // 아래에는 지난 진료일부터 5일마다 날짜를 적는다. 그리는 방식(막대/곡선)은 작은 그래프에서 고른 것을 따른다.
     let chartZoomState = null;
-    function openChartZoom(e) {
+    // target 'sleep' (1.2.14, 사용자 12.3 "확대해 보면 잠 그래프 확대된 걸로 이동되게"): 잠 카드에서 열면 크게 보기의 잠 칸으로 내려 둔다
+    function openChartZoom(e, target) {
       if (e && e.stopPropagation) e.stopPropagation();
       triggerHaptic();
       const z = document.getElementById('chartZoom');
@@ -6010,6 +6031,12 @@
       chartZoomState = { lineFrac: null, k: 1, offset: 0, pointers: new Map(), pinch: null, pinchedTouch: false };
       layoutChartZoom();
       window.addEventListener('resize', layoutChartZoom);
+      const sc = document.getElementById('chartZoomScroll');
+      if (sc) sc.scrollTop = 0;
+      if (target === 'sleep') requestAnimationFrame(() => requestAnimationFrame(() => {
+        const w = document.getElementById('chartZoomSleepWrap');
+        if (sc && w && w.style.display !== 'none') sc.scrollTop = w.offsetTop - sc.offsetTop;
+      }));
     }
     function closeChartZoom(e) {
       if (e && e.stopPropagation) e.stopPropagation();
@@ -6277,6 +6304,7 @@
 
     // 크게 보기 아래 칸: 잠(시각 띠)·걸음(막대). 기분 그래프와 같은 날짜 자리(확대·이동도 같이), 기준선도 같은 자리에.
     function drawChartZoomPanels(days, hasSleep, hasSteps, o) {
+      try { updateSleepModeSwitch(); } catch (_) {}
       const SVG_NS = 'http://www.w3.org/2000/svg';
       const lines = [];
       const cx = (i) => o.X0 + i * o.dayW - o.offset + o.dayW / 2;
@@ -8478,7 +8506,10 @@
       const key = localDateKey(kd), k0 = parseLocalDate(key).getTime();
       const absOf = (m) => k0 + (m >= 18 * 60 ? m - 1440 : m) * 60000; // 그 칸의 시각: 오후 6시 뒤는 전날 저녁
       const rec = sleepLog[key];
-      const segs = rec && Array.isArray(rec.segs) ? rec.segs.map(x => ({ kind: x.kind, start: x.start, end: x.end })) : [];
+      let segs = rec && Array.isArray(rec.segs) ? rec.segs.map(x => ({ kind: x.kind, start: x.start, end: x.end })) : [];
+      // 1.2.14 (사용자 12.3 "자동으로 잠을 재었어.. 10시반부터 4시까지.. 30분 있다 잠들 때 잠자기를 눌러버리니 리셋되어 버리더군.. 그냥 이어서 자는 걸로 해야"):
+      // 그날 직접 적은 잠이 없고 자동으로 잰 밤잠이 있으면, 그것을 바탕으로 이어 붙인다 (예전엔 새 잠만 남아 자동으로 잰 밤잠이 사라짐)
+      if (!rec) { const au = sleepAutoSegs(key); if (au) segs = au; }
       const sMin = sleepMinOf(a), eMin = sleepMinOf(b);
       const night = segs.find(x => x.kind === 'night');
       let kind;
@@ -8684,15 +8715,16 @@
         segs: Array.isArray(m.segs) && m.segs.length ? m.segs : null };
       if (hc && hc.sleep_min !== null && hc.sleep_min !== undefined) return { sleep_min: hc.sleep_min, nap_min: hc.nap_min, wake_count: hc.wake_count, src: 'watch' };
       const a = sleepAutoOn ? sleepAuto[key] : null;
-      if (a && typeof a.sleep_min === 'number') {
-        let segs = null;
-        if (a.start && a.end) {
-          segs = [{ kind: 'night', start: sleepMinOfDay(a.start), end: sleepMinOfDay(a.end) }];
-          (a.wakes || []).forEach(w => { if (Array.isArray(w) && w.length === 2) segs.push({ kind: 'wake', start: sleepMinOfDay(w[0]), end: sleepMinOfDay(w[1]) }); });
-        }
-        return { sleep_min: a.sleep_min, nap_min: 0, wake_count: a.wake_count, src: 'auto', start: a.start, end: a.end, segs };
-      }
+      if (a && typeof a.sleep_min === 'number') return { sleep_min: a.sleep_min, nap_min: 0, wake_count: a.wake_count, src: 'auto', start: a.start, end: a.end, segs: sleepAutoSegs(key) };
       return null;
+    }
+    // 자동으로 잰 그날 밤잠을 조각으로 (밤잠 + 밤중에 깬 때). 시각이 없거나 꺼져 있으면 null
+    function sleepAutoSegs(key) {
+      const a = sleepAutoOn ? sleepAuto[key] : null;
+      if (!a || !a.start || !a.end) return null;
+      const segs = [{ kind: 'night', start: sleepMinOfDay(a.start), end: sleepMinOfDay(a.end) }];
+      (a.wakes || []).forEach(w => { if (Array.isArray(w) && w.length === 2) segs.push({ kind: 'wake', start: sleepMinOfDay(w[0]), end: sleepMinOfDay(w[1]) }); });
+      return segs;
     }
     // 기간 안 날마다 { date, sleep_min, nap_min, wake_count, steps, src }
     function reportActivityDays() {
