@@ -592,10 +592,9 @@
       <div id="chartZoomStage" class="absolute flex flex-col">
         <div class="flex items-center justify-between px-5 pt-4 pb-1 gap-3">
           <div id="chartZoomReadout" class="text-sm font-semibold tabular-nums min-w-0 truncate"></div>
-          <!-- 작은 그래프와 같은 스위치. ⤡는 작은 그래프로 돌아가기 (닫기 대신, 사용자 결정) -->
-          <div id="chartZoomModeSwitch" class="flex items-center rounded-full p-0.5 text-[13px] font-semibold shrink-0" style="background: rgba(127,167,170,0.14);">
-            <button type="button" data-mode="bar" onclick="setChartMode('bar', event)" class="chart-mode-btn px-3 py-1 rounded-full transition">막대</button>
-            <button type="button" data-mode="curve" onclick="setChartMode('curve', event)" class="chart-mode-btn px-3 py-1 rounded-full transition">곡선</button>
+          <!-- ⤡는 작은 그래프로 돌아가기 (닫기 대신, 사용자 결정). 1.2.14 (사용자 12.4 "상단 1줄이 고정되어 있는 상태라, 아래로 내리면 수면 그래프의 띠/선 버튼이랑 겹침 막대/곡선이.. 막대/곡선 버튼을 줄에서 내려서 기분 기록 그래프에 붙여 수면 그래프처럼"):
+               윗줄에는 읽은 값과 ⤡만 남기고, 막대/곡선은 아래 기분 그래프 제목 옆으로 -->
+          <div class="flex items-center rounded-full p-0.5 text-[13px] font-semibold shrink-0" style="background: rgba(127,167,170,0.14);">
             <button type="button" onclick="closeChartZoom(event)" aria-label="작은 그래프로 돌아가기" class="zoom-out-btn px-3 py-1 rounded-full transition flex items-center"><svg viewBox="0 0 16 16" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13.5 6.5h-4v-4M9.5 6.5 14 2M2.5 9.5h4v4M6.5 9.5 2 14"/></svg></button>
           </div>
         </div>
@@ -603,6 +602,13 @@
              기분 그래프는 화면 높이에서 조금 덜 차지해 아래 '잠' 제목이 살짝 보이게 (내려 보라는 표시) -->
         <!-- 1.2.9: 손가락 내려 보기는 직접 (눕혀 그린 화면에서는 브라우저가 못 내려 줌, 사용자 폰 확인) -->
         <div id="chartZoomScroll" class="flex-1 w-full overflow-y-auto" style="touch-action: none; overscroll-behavior: contain;">
+          <div id="chartZoomMoodHead" class="flex items-center justify-between px-5 pt-3 gap-3">
+            <div class="zoom-panel-title text-sm font-bold">기분</div>
+            <div id="chartZoomModeSwitch" class="flex items-center rounded-full p-0.5 text-[13px] font-semibold shrink-0" style="background: rgba(127,167,170,0.14);">
+              <button type="button" data-mode="bar" onclick="setChartMode('bar', event)" class="chart-mode-btn px-3 py-1 rounded-full transition">막대</button>
+              <button type="button" data-mode="curve" onclick="setChartMode('curve', event)" class="chart-mode-btn px-3 py-1 rounded-full transition">곡선</button>
+            </div>
+          </div>
           <svg id="chartZoomSvg" class="w-full" style="display:block; touch-action: none;"></svg>
           <div id="chartZoomSleepWrap" style="display:none;">
             <!-- 1.2.14: 크게 보기의 잠에도 [띠 | 선] (작은 카드와 같은 것) -->
@@ -6227,7 +6233,10 @@
       const days = reportActivityDays();
       const hasSleep = sleepStripHasData(days);
       const hasSteps = days.some(d => d.steps !== null && d.steps !== undefined);
-      const H = (hasSleep || hasSteps) ? VH - 34 : VH;
+      const mh = document.getElementById('chartZoomMoodHead');
+      const mhH = mh ? mh.offsetHeight : 0; // 1.2.14: 기분 제목·막대/곡선 줄만큼 그래프를 줄인다
+      if (mh) { const t = mh.querySelector('.zoom-panel-title'); if (t) t.style.color = st.color; }
+      const H = Math.max(160, ((hasSleep || hasSteps) ? VH - 34 : VH) - mhH);
       svg.style.height = H + 'px';
       const gr = drawMoodGraph(svg, { W, H, color: st.color, k: st.k, offset: st.offset, clipId: 'chartZoomClip' });
       st.k = gr.k; st.offset = gr.offset;
