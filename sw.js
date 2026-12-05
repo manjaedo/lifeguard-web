@@ -2,8 +2,9 @@
 // 1.2.12: 늘 인터넷에서 새로 받고(웹판을 올리면 바로 반영), 받을 때마다 사본을 하나 둔다.
 //         인터넷이 없을 때만 그 사본으로 연다 → 끊겨도 기록을 '보기만' 할 수 있다 (개인정보처리방침 2번과 같게).
 //         우리 주소의 파일만 다룬다. 구글 로그인·DB 같은 다른 주소는 손대지 않는다.
-const CACHE = 'lifeguard-shell-v1';
-const SHELL = ['./', './index.html', './tailwindcss.min.js', './privacy.html', './manifest.webmanifest', './icons/icon-192.png', './icons/icon-512.png'];
+const CACHE = 'lifeguard-shell-v2'; // 1.3.0: 파일 목록이 바뀌어 새 사본 칸
+// 1.3.0: 스크립트를 js/ 폴더로 나눔 — 끊겨도 열리도록 나눈 파일도 모두 사본에 둔다 (js 파일을 더하면 여기에도)
+const SHELL = ['./', './index.html', './css/lifeguard.css', './js/01-base.js', './js/02-peace.js', './js/03-home.js', './js/04-visit.js', './js/05-activity.js', './js/06-report.js', './js/07-share.js', './js/08-glyph.js', './js/09-sleep.js', './js/10-survey.js', './js/11-back.js', './js/12-cloud.js', './js/13-spectrum.js', './tailwindcss.min.js', './privacy.html', './manifest.webmanifest', './icons/icon-192.png', './icons/icon-512.png'];
 
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).catch(() => {}).then(() => self.skipWaiting()));
