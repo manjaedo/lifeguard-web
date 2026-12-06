@@ -11,6 +11,8 @@
       return (o && typeof o === 'object' && !Array.isArray(o)) ? o : {};
     })();
     // 안드로이드 자동으로 재기 결과: { 'YYYY-MM-DD': { sleep_min, wake_count, start, end, wakes: [[s, e], ...] } } (시각은 ms)
+    // 1.3.0 (사용자 12.6 "응 DB에 담게 바꿔줘"): 예전엔 이 폰에만 두어 앱을 다시 깔면 사라졌다 → DB에 담는다(CLOUD_SKIP에서 뺌).
+    //   그래서 스위치가 꺼진 폰·웹판에서도 있으면 보여 주고, 스위치를 꺼도 이미 잰 것은 남긴다(진료 완료·비우기 때만 비움). 스위치(lifeguard_sleep_auto)는 폰마다 따로.
     let sleepAuto = (function() {
       const o = safeJsonParse('lifeguard_sleep_auto_days', {});
       return (o && typeof o === 'object' && !Array.isArray(o)) ? o : {};
@@ -105,7 +107,7 @@
     // 그날 고칠 것을 채운다: 적은 것 → 자동으로 잰 것 → 기본(오후 11시~오전 7시)
     function loadSleepEdit(key) {
       const saved = sleepLog[key];
-      const auto = sleepAutoOn ? sleepAuto[key] : null;
+      const auto = sleepAuto[key] || null; // 1.3.0: 스위치와 상관없이 (DB에서 온 것도)
       let segs = null, fromAuto = false;
       if (saved && Array.isArray(saved.segs) && saved.segs.length) {
         segs = saved.segs.map(x => ({ kind: x.kind, start: x.start, end: x.end }));
@@ -773,8 +775,8 @@
       if (!hasSleepAutoBridge()) return;
       triggerHaptic();
       if (sleepAutoOn) {
-        // 끄면 자동으로 잰 값도 지운다 (직접 적은 것은 그대로)
-        sleepAutoOn = false; sleepAuto = {};
+        // 끄면 더 재지 않는다. 1.3.0: 이미 잰 값은 DB에 담긴 기록이라 남긴다 (예전엔 함께 지웠음)
+        sleepAutoOn = false;
         saveSleepLog();
         renderSleepModal(); renderActivityData();
         return;
@@ -815,8 +817,8 @@
         const r = typeof result === 'string' ? JSON.parse(result) : result;
         if (!r || !r.ok) return;
         if (r.allowed === false) {
-          // 설정에서 허락을 거두었다
-          sleepAutoOn = false; sleepAuto = {};
+          // 설정에서 허락을 거두었다 → 더 재지 않는다 (1.3.0: 이미 잰 값은 남김)
+          sleepAutoOn = false;
           saveSleepLog();
           if (sleepEdit) renderSleepModal();
           renderActivityData();
@@ -828,10 +830,7 @@
           sleepAuto[d.date] = { sleep_min: num(d.sleep_min), wake_count: num(d.wake_count), start: num(d.start), end: num(d.end),
             wakes: Array.isArray(d.wakes) ? d.wakes.filter(w => Array.isArray(w) && w.length === 2) : [] };
         });
-        // 오래된 것은 버린다
-        const keep = new Date(); keep.setDate(keep.getDate() - SLEEP_BACK_DAYS);
-        const keepKey = localDateKey(keep);
-        Object.keys(sleepAuto).forEach(k => { if (k < keepKey) delete sleepAuto[k]; });
+        // 1.3.0: 60일 지난 것을 버리던 것은 없앰 — DB에 담긴 기록이라 다른 기록처럼 진료 완료(clearSleepLog) 때 비운다
         saveSleepLog();
         // 창이 열려 있고 아직 손대지 않았으면 새로 잰 것으로 채운다
         if (sleepEdit && !sleepEdit.dirty && !sleepEdit.saved) { loadSleepEdit(sleepEdit.date); renderSleepModal(); }
@@ -847,13 +846,13 @@
       if (m && typeof m.sleep_min === 'number') return { sleep_min: m.sleep_min, nap_min: m.nap_min || 0, wake_count: (typeof m.wake_count === 'number') ? m.wake_count : null, src: 'manual',
         segs: Array.isArray(m.segs) && m.segs.length ? m.segs : null };
       if (hc && hc.sleep_min !== null && hc.sleep_min !== undefined) return { sleep_min: hc.sleep_min, nap_min: hc.nap_min, wake_count: hc.wake_count, src: 'watch' };
-      const a = sleepAutoOn ? sleepAuto[key] : null;
+      const a = sleepAuto[key] || null; // 1.3.0: 스위치와 상관없이 (DB에서 온 것도)
       if (a && typeof a.sleep_min === 'number') return { sleep_min: a.sleep_min, nap_min: 0, wake_count: a.wake_count, src: 'auto', start: a.start, end: a.end, segs: sleepAutoSegs(key) };
       return null;
     }
-    // 자동으로 잰 그날 밤잠을 조각으로 (밤잠 + 밤중에 깬 때). 시각이 없거나 꺼져 있으면 null
+    // 자동으로 잰 그날 밤잠을 조각으로 (밤잠 + 밤중에 깬 때). 시각이 없으면 null
     function sleepAutoSegs(key) {
-      const a = sleepAutoOn ? sleepAuto[key] : null;
+      const a = sleepAuto[key] || null; // 1.3.0: 스위치와 상관없이 (DB에서 온 것도)
       if (!a || !a.start || !a.end) return null;
       const segs = [{ kind: 'night', start: sleepMinOfDay(a.start), end: sleepMinOfDay(a.end) }];
       (a.wakes || []).forEach(w => { if (Array.isArray(w) && w.length === 2) segs.push({ kind: 'wake', start: sleepMinOfDay(w[0]), end: sleepMinOfDay(w[1]) }); });

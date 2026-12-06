@@ -13,7 +13,7 @@
       appId: '1:6418622627:web:551e87825217d28fa0b716'
     };
     const CLOUD_SDK = 'https://www.gstatic.com/firebasejs/10.14.1/';
-    const CLOUD_SKIP = /^lifeguard_(patient_name|ios_guide_dismissed|whats_new_hidden|activity_granted|sleep_auto|sleep_auto_days|mood_glyph_sets|mood_glyphs|mood_glyph_active|mood_size|cloud_.*)$/;
+    const CLOUD_SKIP = /^lifeguard_(patient_name|ios_guide_dismissed|whats_new_hidden|activity_granted|sleep_auto|mood_glyph_sets|mood_glyphs|mood_glyph_active|mood_size|cloud_.*)$/;
     const cloud = { fb: null, loading: null, user: null, ready: false, status: 'idle', timer: null, checked: false, archiveCount: null };
     const cloudOrigSet = Storage.prototype.setItem;
     const cloudOrigRemove = Storage.prototype.removeItem;
@@ -286,7 +286,7 @@
           out[k] = JSON.stringify(unionBy(arr(first, k), arr(second, k), x => x && x.id ? String(x.id) : '').sort((a, b) => a.date < b.date ? -1 : 1));
         } else if (k === 'lifeguard_doctor_notes') {
           out[k] = JSON.stringify(unionBy(arr(first, k), arr(second, k), x => String(x).trim()));
-        } else if (k === 'lifeguard_sleep_log' || k === 'lifeguard_doctor_notes_meta') { // 1.2.12: 말씀의 ★·적은 때도 글로 합친다
+        } else if (k === 'lifeguard_sleep_log' || k === 'lifeguard_sleep_auto_days' || k === 'lifeguard_doctor_notes_meta') { // 1.3.0: 자동으로 잰 잠도 날짜로 // 1.2.12: 말씀의 ★·적은 때도 글로 합친다
           out[k] = JSON.stringify(Object.assign({}, obj(second, k), obj(first, k)));
         } else if (k === 'lifeguard_last_visit_date') {
           // 지워졌다 다시 이은 폰은 오늘이 '지난 진료일'로 새로 적혀 있어서 DB 것을 쓴다. 둘 다 쓰던 폰이면 진료 완료가 늦은 쪽

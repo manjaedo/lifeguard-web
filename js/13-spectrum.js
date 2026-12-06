@@ -63,7 +63,7 @@
     function specWithRange(fn) {
       const keyOf = (d) => localDateKey(d);
       if (specRange === 'cur' || !specArchives().length) { specVisits = new Set([lastVisitDate]); return fn(); }
-      const save = { moodRecords, sleepLog, activityDaily, lastVisitDate };
+      const save = { moodRecords, sleepLog, sleepAuto, activityDaily, lastVisitDate };
       try {
         const arch = specArchives().slice().sort((a, b) => a.id < b.id ? -1 : 1); // 오래된 것부터 (뒤의 것이 덮음)
         const parse = (v, def) => { try { const o = JSON.parse(v || 'null'); return o == null ? def : o; } catch (_) { return def; } };
@@ -72,21 +72,22 @@
           if (!m || !m.time || seen.has(m.time)) return; seen.add(m.time); moods.push(m);
         }));
         const slog = {}; arch.forEach(a => Object.assign(slog, parse(a.data.lifeguard_sleep_log, {}))); Object.assign(slog, sleepLog || {});
+        const sauto = {}; arch.forEach(a => Object.assign(sauto, parse(a.data.lifeguard_sleep_auto_days, {}))); Object.assign(sauto, sleepAuto || {}); // 1.3.0: 자동으로 잰 잠도 보관함에서
         const act = new Map(); arch.forEach(a => parse(a.data.lifeguard_activity_daily, []).forEach(d => { if (d && d.date) act.set(d.date, d); })); (activityDaily || []).forEach(d => act.set(d.date, d));
         const visits = new Set([lastVisitDate]);
         arch.forEach(a => { const v = String(a.to || ''); if (/^\d{8}$/.test(v)) visits.add(`${v.slice(0, 4)}-${v.slice(4, 6)}-${v.slice(6, 8)}`); });
         // 시작 날: 3개월·1년은 그만큼 앞, 전부는 가장 오래된 기록 (기록이 그보다 늦게 시작하면 기록부터)
         const today = new Date(); today.setHours(0, 0, 0, 0);
         const times = moods.map(m => new Date(m.time).getTime()).filter(x => !isNaN(x));
-        Object.keys(slog).concat(Array.from(act.keys())).forEach(k => { const d = parseLocalDate(k); if (d) times.push(d.getTime()); });
+        Object.keys(slog).concat(Object.keys(sauto), Array.from(act.keys())).forEach(k => { const d = parseLocalDate(k); if (d) times.push(d.getTime()); });
         const earliest = times.length ? Math.min(...times) : today.getTime();
         const back = { '3m': 91, '1y': 365 }[specRange];
         let start = new Date(Math.max(earliest, back ? today.getTime() - (back - 1) * 86400000 : earliest)); start.setHours(0, 0, 0, 0);
-        moodRecords = moods; sleepLog = slog; activityDaily = Array.from(act.values()); lastVisitDate = keyOf(start);
+        moodRecords = moods; sleepLog = slog; sleepAuto = sauto; activityDaily = Array.from(act.values()); lastVisitDate = keyOf(start);
         specVisits = visits;
         return fn();
       } finally {
-        moodRecords = save.moodRecords; sleepLog = save.sleepLog; activityDaily = save.activityDaily; lastVisitDate = save.lastVisitDate;
+        moodRecords = save.moodRecords; sleepLog = save.sleepLog; sleepAuto = save.sleepAuto; activityDaily = save.activityDaily; lastVisitDate = save.lastVisitDate;
       }
     }
     function specLong() { return specRange !== 'cur'; }
