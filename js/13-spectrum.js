@@ -269,11 +269,11 @@
     // ── 시험판에서만: 달력 칸을 누르면 그날 적은 말씀 (사용자 12.7 "그래프랑 한줄메모를 이어서 보고 싶어.. 날짜를 터치하면 그날 작성한 메모를 볼 수 있게..
     //    없으면 그날 전후 메모를 볼 수 있게" → 시안 가 e01, "일단 이걸 실제 앱에 구현하지 말고.. 테스트 그래프들 중 2번째에 구현해줘")
     // 본판과 시험판은 같은 js를 쓰므로, 제목에 🧪가 있는 시험판(index-spectrum-test.html)에서만 켠다.
-    // 말씀이 있는 날은 날짜 밑에 주황 밑줄(12.8, 처음엔 칸 오른쪽 위 점), 누른 날은 테두리. 그래프 아래 칸에 그날 말씀, 없으면 앞뒤로 가장 가까운 날의 말씀.
+    // 말씀이 있는 날은 날짜 밑에 날짜 색 가는 밑줄(12.8, 처음엔 칸 오른쪽 위 주황 점), 누른 날은 테두리. 그래프 아래 칸에 그날 말씀만(12.8부터, 처음엔 없으면 앞뒤 날도 보였음).
     // 말씀은 지금 것 + 보관함(지난 진료)의 것. 적은 때(meta.at)가 없는 예전 말씀은 날짜를 몰라 빠진다.
     const SPEC_MEMO_TEST = /🧪/.test(document.title || '');
     let specMemoSel = null; // 고른 날 'YYYY-MM-DD'
-    const SPEC_MEMO_DOT = '#c98f58';
+    const SPEC_MEMO_DOT = '#c98f58'; // 누른 날 테두리
     function specMemoAll() {
       const out = [], seen = new Set();
       const add = (notes, meta) => (Array.isArray(notes) ? notes : []).forEach(n => {
@@ -291,7 +291,8 @@
       const notes = specMemoAll(), has = new Set(notes.map(n => n.k));
       cells.forEach(c => {
         // 사용자 12.8 "주홍점 보단.. 날짜에 밑줄로 표기하면 좋겠음": 말씀 있는 날은 날짜 숫자 밑에 주황 밑줄
-        if (has.has(c.k)) { const uw = (parseLocalDate(c.k).getDate() === 1 ? 2.4 : 1.5) * fs; mk('line', { x1: c.x + cw / 2 - uw / 2, x2: c.x + cw / 2 + uw / 2, y1: c.y + fs + 6, y2: c.y + fs + 6, stroke: SPEC_MEMO_DOT, 'stroke-width': 2.2, 'stroke-linecap': 'round' }); }
+        // 12.8 이어서 "밑줄은 날짜와 같은 색이면 되고.. 그렇게 길고 두꺼울 필요가 없음": 날짜 글자 색·글자 폭만큼·가늘게
+        if (has.has(c.k)) { const dt = parseLocalDate(c.k), uw = (dt.getDate() === 1 ? 2.1 : String(dt.getDate()).length * 0.6) * fs; mk('line', { x1: c.x + cw / 2 - uw / 2, x2: c.x + cw / 2 + uw / 2, y1: c.y + fs + 5, y2: c.y + fs + 5, stroke: dt.getDate() === 1 ? t.accent : t.ink, 'stroke-width': 1, 'stroke-linecap': 'round' }); }
         if (c.k === specMemoSel) mk('rect', { x: c.x + 1, y: c.y + 1, width: cw - 2, height: ch - 2, rx: 5, fill: 'none', stroke: SPEC_MEMO_DOT, 'stroke-width': 2 });
       });
       svg.style.cursor = 'pointer';
@@ -308,21 +309,15 @@
       if (!box) { box = document.createElement('div'); box.id = 'specMemoBox'; const leg = document.getElementById('specLegM2'); leg.parentNode.insertBefore(box, leg); }
       const md = (k) => { const d = parseLocalDate(k); return `${d.getMonth() + 1}/${d.getDate()} (${'일월화수목금토'[d.getDay()]})`; };
       const head = (txt) => `<div style="font-size:${fs}px;font-weight:800;color:${t.accent}">${txt}</div>`;
-      const sub = (txt) => `<div style="font-size:${fs - 1}px;font-weight:700;color:${t.accent};margin-top:9px">${txt}</div>`;
       const row = (n) => { const mood = specMemoMood(n.at); return `<div style="display:flex;gap:6px;align-items:flex-start;padding:7px 9px;border-radius:10px;background:${t.empty};margin-top:5px;font-size:${fs + 0.5}px;line-height:1.45;color:${t.ink}">`
         + `<span style="flex:1;word-break:break-all;${n.star ? 'font-weight:800' : ''}">${n.star ? '★ ' : ''}${escapeHtml(n.tx)}</span>`
         + `<span style="color:${t.muted};font-size:${fs - 2}px;white-space:nowrap;padding-top:2px">${mood === null ? '' : `<b style="color:${moodInk(moodColor(mood))}">${NOTE_MOOD_GLYPH[String(mood)]}</b> `}${n.at.getHours()}시</span></div>`; };
       box.style.cssText = `margin:8px 2px 4px;padding-top:9px;border-top:1px dashed ${t.grid}`;
-      if (!specMemoSel) { box.innerHTML = `<div style="font-size:${fs - 1}px;color:${t.muted};text-align:center">날짜를 누르면 그날 적은 말씀이 나와요 · <span style="display:inline-block;width:14px;height:0;border-top:2.2px solid ${SPEC_MEMO_DOT};border-radius:2px;vertical-align:middle"></span> 말씀 있는 날</div>`; return; }
+      if (!specMemoSel) { box.innerHTML = `<div style="font-size:${fs - 1}px;color:${t.muted};text-align:center">날짜를 누르면 그날 적은 말씀이 나와요 · <u style="color:${t.ink}">밑줄</u> 친 날짜는 말씀 있는 날</div>`; return; }
       const day = notes.filter(n => n.k === specMemoSel);
       if (day.length) { box.innerHTML = head(`💬 ${md(specMemoSel)} 적은 말씀 ${day.length}개`) + day.map(row).join(''); return; }
-      const before = notes.filter(n => n.k < specMemoSel), after = notes.filter(n => n.k > specMemoSel);
-      const pk = before.length ? before[before.length - 1].k : null, nk = after.length ? after[0].k : null;
-      let h = head(`${md(specMemoSel)} · 이날 적은 말씀은 없어요`);
-      if (!pk && !nk) h += `<div style="font-size:${fs - 1}px;color:${t.muted};margin-top:6px">적은 때가 남은 말씀이 아직 없어요</div>`;
-      if (pk) h += sub(`← ${md(pk)}`) + notes.filter(n => n.k === pk).map(row).join('');
-      if (nk) h += sub(`${md(nk)} →`) + notes.filter(n => n.k === nk).map(row).join('');
-      box.innerHTML = h;
+      // 사용자 12.8 "3일이 아니라 당일 날짜 메모만 보여줘": 없는 날에 앞뒤 날 말씀을 보여 주던 것을 뺌
+      box.innerHTML = head(`${md(specMemoSel)} · 이날 적은 말씀은 없어요`);
     }
     // 그 말씀을 적을 때 기분 (noteMood와 같은 규칙: 앞뒤 1시간 안 가장 가까운 기록). 기간을 늘렸을 때도 보관함 기분에서 찾는다
     function specMemoMood(at) {
