@@ -266,6 +266,69 @@
       const mood = [2, 1, 0, -1, -2].map(s => `<span><i style="background:${moodColor(s)};${moodEdge(moodColor(s)) ? 'box-shadow:inset 0 0 0 1px ' + moodEdge(moodColor(s)) : ''}"></i>${({ 2: '▲', 1: '△', 0: '○', '-1': '▽', '-2': '▼' })[s]}</span>`).join('');
       el.innerHTML = mood + `<span><i style="background:${t.sleep}"></i>잠</span>` + (withSteps ? `<span><i style="background:${t.accent};opacity:.6"></i>걸음</span>` : '');
     }
+    // ── 시험판에서만: 달력 칸을 누르면 그날 적은 말씀 (사용자 12.7 "그래프랑 한줄메모를 이어서 보고 싶어.. 날짜를 터치하면 그날 작성한 메모를 볼 수 있게..
+    //    없으면 그날 전후 메모를 볼 수 있게" → 시안 가 e01, "일단 이걸 실제 앱에 구현하지 말고.. 테스트 그래프들 중 2번째에 구현해줘")
+    // 본판과 시험판은 같은 js를 쓰므로, 제목에 🧪가 있는 시험판(index-spectrum-test.html)에서만 켠다.
+    // 말씀이 있는 날은 칸 오른쪽 위에 주황 점, 누른 날은 테두리. 그래프 아래 칸에 그날 말씀, 없으면 앞뒤로 가장 가까운 날의 말씀.
+    // 말씀은 지금 것 + 보관함(지난 진료)의 것. 적은 때(meta.at)가 없는 예전 말씀은 날짜를 몰라 빠진다.
+    const SPEC_MEMO_TEST = /🧪/.test(document.title || '');
+    let specMemoSel = null; // 고른 날 'YYYY-MM-DD'
+    const SPEC_MEMO_DOT = '#c98f58';
+    function specMemoAll() {
+      const out = [], seen = new Set();
+      const add = (notes, meta) => (Array.isArray(notes) ? notes : []).forEach(n => {
+        const tx = String(n || '').trim(), m = meta && meta[tx], at = m && m.at ? new Date(m.at) : null;
+        if (!tx || !at || isNaN(at.getTime())) return;
+        const id = tx + '|' + at.toISOString(); if (seen.has(id)) return; seen.add(id);
+        out.push({ tx, at, k: localDateKey(at), star: !!(m && m.star) });
+      });
+      const parse = (v, def) => { try { const o = typeof v === 'string' ? JSON.parse(v) : v; return o == null ? def : o; } catch (_) { return def; } };
+      try { specArchives().forEach(a => add(parse(a.data && a.data.lifeguard_doctor_notes, []), parse(a.data && a.data.lifeguard_doctor_notes_meta, {}))); } catch (_) {}
+      add(doctorNotes, doctorNoteMeta);
+      return out.sort((a, b) => a.at - b.at);
+    }
+    function specMemoMarks(svg, mk, t, cells, cw, ch, fs, W) {
+      const notes = specMemoAll(), has = new Set(notes.map(n => n.k));
+      cells.forEach(c => {
+        if (has.has(c.k)) mk('circle', { cx: c.x + cw - 5, cy: c.y + 5, r: Math.max(2.4, cw * 0.05), fill: SPEC_MEMO_DOT });
+        if (c.k === specMemoSel) mk('rect', { x: c.x + 1, y: c.y + 1, width: cw - 2, height: ch - 2, rx: 5, fill: 'none', stroke: SPEC_MEMO_DOT, 'stroke-width': 2 });
+      });
+      svg.style.cursor = 'pointer';
+      svg.onclick = (e) => {
+        const r = svg.getBoundingClientRect(), vb = svg.viewBox.baseVal, sx = vb.width / r.width;
+        const px = (e.clientX - r.left) * sx, py = (e.clientY - r.top) * sx;
+        const c = cells.find(c => px >= c.x && px < c.x + cw && py >= c.y && py < c.y + ch); if (!c) return;
+        triggerHaptic();
+        specMemoSel = specMemoSel === c.k ? null : c.k;
+        specWithRange(() => specDrawMonth(svg, W, true));
+      };
+      // 그래프 아래 칸 (알림표 앞)
+      let box = document.getElementById('specMemoBox');
+      if (!box) { box = document.createElement('div'); box.id = 'specMemoBox'; const leg = document.getElementById('specLegM2'); leg.parentNode.insertBefore(box, leg); }
+      const md = (k) => { const d = parseLocalDate(k); return `${d.getMonth() + 1}/${d.getDate()} (${'일월화수목금토'[d.getDay()]})`; };
+      const head = (txt) => `<div style="font-size:${fs}px;font-weight:800;color:${t.accent}">${txt}</div>`;
+      const sub = (txt) => `<div style="font-size:${fs - 1}px;font-weight:700;color:${t.accent};margin-top:9px">${txt}</div>`;
+      const row = (n) => { const mood = specMemoMood(n.at); return `<div style="display:flex;gap:6px;align-items:flex-start;padding:7px 9px;border-radius:10px;background:${t.empty};margin-top:5px;font-size:${fs + 0.5}px;line-height:1.45;color:${t.ink}">`
+        + `<span style="flex:1;word-break:break-all;${n.star ? 'font-weight:800' : ''}">${n.star ? '★ ' : ''}${escapeHtml(n.tx)}</span>`
+        + `<span style="color:${t.muted};font-size:${fs - 2}px;white-space:nowrap;padding-top:2px">${mood === null ? '' : `<b style="color:${moodInk(moodColor(mood))}">${NOTE_MOOD_GLYPH[String(mood)]}</b> `}${n.at.getHours()}시</span></div>`; };
+      box.style.cssText = `margin:8px 2px 4px;padding-top:9px;border-top:1px dashed ${t.grid}`;
+      if (!specMemoSel) { box.innerHTML = `<div style="font-size:${fs - 1}px;color:${t.muted};text-align:center">날짜를 누르면 그날 적은 말씀이 나와요 · <span style="color:${SPEC_MEMO_DOT}">●</span> 말씀 있는 날</div>`; return; }
+      const day = notes.filter(n => n.k === specMemoSel);
+      if (day.length) { box.innerHTML = head(`💬 ${md(specMemoSel)} 적은 말씀 ${day.length}개`) + day.map(row).join(''); return; }
+      const before = notes.filter(n => n.k < specMemoSel), after = notes.filter(n => n.k > specMemoSel);
+      const pk = before.length ? before[before.length - 1].k : null, nk = after.length ? after[0].k : null;
+      let h = head(`${md(specMemoSel)} · 이날 적은 말씀은 없어요`);
+      if (!pk && !nk) h += `<div style="font-size:${fs - 1}px;color:${t.muted};margin-top:6px">적은 때가 남은 말씀이 아직 없어요</div>`;
+      if (pk) h += sub(`← ${md(pk)}`) + notes.filter(n => n.k === pk).map(row).join('');
+      if (nk) h += sub(`${md(nk)} →`) + notes.filter(n => n.k === nk).map(row).join('');
+      box.innerHTML = h;
+    }
+    // 그 말씀을 적을 때 기분 (noteMood와 같은 규칙: 앞뒤 1시간 안 가장 가까운 기록). 기간을 늘렸을 때도 보관함 기분에서 찾는다
+    function specMemoMood(at) {
+      let best = null, bt = Infinity; const a = at.getTime();
+      (moodRecords || []).forEach(m => { const mt = new Date(m && m.time || '').getTime(); if (isNaN(mt)) return; const gap = Math.abs(mt - a); if (gap <= NOTE_MOOD_WINDOW_MS && gap < bt) { bt = gap; best = [2, 1, 0, -1, -2].includes(m.score) ? m.score : 0; } });
+      return best;
+    }
     // 📅 달력 (사용자 11.24): 지난 진료부터 오늘까지를 달 달력에. 하루 한 번이면 그 색 동그라미 하나,
     // 여러 번이면 동그라미를 적은 차례대로 왼쪽부터 겹쳐 놓는다 (기분을 가공하지 않고 적은 그대로). 진하기는 그 기분이 이어진 시간에 따라 (1.2.12)
     function specDrawMonth(svg, W, line) {
@@ -298,6 +361,7 @@
       WD.forEach((w, i) => { const e = mk('text', { x: i * cw + cw / 2, y: y + 10, 'text-anchor': 'middle', 'font-size': fs - 1, fill: i === 0 ? '#dc4136' : t.muted, opacity: i === 0 ? .7 : 1 }); e.textContent = w; });
       y += 16;
       const nDays = Math.round((g1 - g0) / 86400000) + 1, rows = Math.ceil(nDays / 7);
+      const cells = []; // 시험판: 날짜 칸 위치 (누르면 그날 말씀)
       for (let i = 0; i < nDays; i++) {
           const d = new Date(g0.getFullYear(), g0.getMonth(), g0.getDate() + i);
           const cx = (i % 7) * cw, cy = y + Math.floor(i / 7) * ch, dd = d.getDate();
@@ -315,6 +379,7 @@
             if (on) nt.setAttribute('fill', t.accent);
           } else nt.textContent = dd;
           if (!on) continue;
+          cells.push({ x: cx, y: cy, k: key(d) });
           const recs = byDay.get(key(d)) || [];
           if (line) {
             // 1.2.12 시험 (사용자 11.24): 칸 안에 그날의 오르내림 — 가로 0시→24시, 높이 = 기분 (▲ 위 · ▼ 아래)
@@ -353,6 +418,7 @@
       }
       y += rows * ch + 10;
       svg.setAttribute('viewBox', `0 0 ${W} ${y}`); svg.setAttribute('width', '100%');
+      if (line && SPEC_MEMO_TEST) specMemoMarks(svg, mk, t, cells, cw, ch, fs, W);
       const leg = document.getElementById(line ? 'specLegM2' : 'specLegM');
       if (leg) leg.innerHTML = [[2, '▲'], [1, '△'], [0, '○'], [-1, '▽'], [-2, '▼']].map(([s, g]) => `<span><i style="background:${moodColor(s)};border-radius:50%;${moodEdge(moodColor(s)) ? 'box-shadow:inset 0 0 0 1px ' + moodEdge(moodColor(s)) : ''}"></i>${g}</span>`).join('') +
         `<span><i style="border:1.2px solid ${t.accent};background:none;border-radius:6px;width:16px"></i>지난 진료 · 오늘</span>` +
