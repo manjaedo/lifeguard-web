@@ -268,10 +268,9 @@
     }
     // ── 시험판에서만: 달력 칸을 누르면 그날 적은 말씀 (사용자 12.7 "그래프랑 한줄메모를 이어서 보고 싶어.. 날짜를 터치하면 그날 작성한 메모를 볼 수 있게..
     //    없으면 그날 전후 메모를 볼 수 있게" → 시안 가 e01, "일단 이걸 실제 앱에 구현하지 말고.. 테스트 그래프들 중 2번째에 구현해줘")
-    // 본판과 시험판은 같은 js를 쓰므로, 제목에 🧪가 있는 시험판(index-spectrum-test.html)에서만 켠다.
+    // 처음엔 제목에 🧪가 있는 시험판에서만 켰다가, 사용자 12.8 "이걸 본판 앱에도 넣어줘"로 본판·앱 모두 켬.
     // 말씀이 있는 날은 날짜 밑에 날짜 색 가는 밑줄(12.8, 처음엔 칸 오른쪽 위 주황 점), 누른 날은 테두리. 그래프 아래 칸에 그날 말씀만(12.8부터, 처음엔 없으면 앞뒤 날도 보였음).
     // 말씀은 지금 것 + 보관함(지난 진료)의 것. 적은 때(meta.at)가 없는 예전 말씀은 날짜를 몰라 빠진다.
-    const SPEC_MEMO_TEST = /🧪/.test(document.title || '');
     let specMemoSel = null; // 고른 날 'YYYY-MM-DD'
     const SPEC_MEMO_DOT = '#c98f58'; // 누른 날 테두리
     function specMemoAll() {
@@ -414,7 +413,7 @@
       }
       y += rows * ch + 10;
       svg.setAttribute('viewBox', `0 0 ${W} ${y}`); svg.setAttribute('width', '100%');
-      if (line && SPEC_MEMO_TEST) specMemoMarks(svg, mk, t, cells, cw, ch, fs, W);
+      if (line) specMemoMarks(svg, mk, t, cells, cw, ch, fs, W);
       const leg = document.getElementById(line ? 'specLegM2' : 'specLegM');
       if (leg) leg.innerHTML = [[2, '▲'], [1, '△'], [0, '○'], [-1, '▽'], [-2, '▼']].map(([s, g]) => `<span><i style="background:${moodColor(s)};border-radius:50%;${moodEdge(moodColor(s)) ? 'box-shadow:inset 0 0 0 1px ' + moodEdge(moodColor(s)) : ''}"></i>${g}</span>`).join('') +
         `<span><i style="border:1.2px solid ${t.accent};background:none;border-radius:6px;width:16px"></i>지난 진료 · 오늘</span>` +
