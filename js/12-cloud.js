@@ -151,6 +151,10 @@
       if (days.length && out.lifeguard_sleep_log) {
         try { const o = JSON.parse(out.lifeguard_sleep_log); days.forEach(d => { delete o[d]; }); out.lifeguard_sleep_log = JSON.stringify(o); } catch (_) {}
       }
+      const drinks = removed.filter(x => x.k === 'lifeguard_drink_log').map(x => x.id); // 1.3.1: 지운 술 마신 날
+      if (drinks.length && out.lifeguard_drink_log) {
+        try { const o = JSON.parse(out.lifeguard_drink_log); drinks.forEach(d => { delete o[d]; }); out.lifeguard_drink_log = JSON.stringify(o); } catch (_) {}
+      }
       const evs = removed.filter(x => x.k === 'lifeguard_life_events').map(x => x.id); // 1.2.14: 지운 일
       if (evs.length && out.lifeguard_life_events) {
         try { out.lifeguard_life_events = JSON.stringify(JSON.parse(out.lifeguard_life_events).filter(e => !evs.includes(String(e && e.id)))); } catch (_) {}
@@ -286,7 +290,7 @@
           out[k] = JSON.stringify(unionBy(arr(first, k), arr(second, k), x => x && x.id ? String(x.id) : '').sort((a, b) => a.date < b.date ? -1 : 1));
         } else if (k === 'lifeguard_doctor_notes') {
           out[k] = JSON.stringify(unionBy(arr(first, k), arr(second, k), x => String(x).trim()));
-        } else if (k === 'lifeguard_sleep_log' || k === 'lifeguard_sleep_auto_days' || k === 'lifeguard_doctor_notes_meta') { // 1.3.0: 자동으로 잰 잠도 날짜로 // 1.2.12: 말씀의 ★·적은 때도 글로 합친다
+        } else if (k === 'lifeguard_sleep_log' || k === 'lifeguard_sleep_auto_days' || k === 'lifeguard_drink_log' || k === 'lifeguard_doctor_notes_meta') { // 1.3.1: 술 마신 날도 날짜로 // 1.3.0: 자동으로 잰 잠도 날짜로 // 1.2.12: 말씀의 ★·적은 때도 글로 합친다
           out[k] = JSON.stringify(Object.assign({}, obj(second, k), obj(first, k)));
         } else if (k === 'lifeguard_last_visit_date') {
           // 지워졌다 다시 이은 폰은 오늘이 '지난 진료일'로 새로 적혀 있어서 DB 것을 쓴다. 둘 다 쓰던 폰이면 진료 완료가 늦은 쪽

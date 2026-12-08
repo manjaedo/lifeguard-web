@@ -63,7 +63,7 @@
     function specWithRange(fn) {
       const keyOf = (d) => localDateKey(d);
       if (specRange === 'cur' || !specArchives().length) { specVisits = new Set([lastVisitDate]); return fn(); }
-      const save = { moodRecords, sleepLog, sleepAuto, activityDaily, lastVisitDate };
+      const save = { moodRecords, sleepLog, sleepAuto, drinkLog, activityDaily, lastVisitDate };
       try {
         const arch = specArchives().slice().sort((a, b) => a.id < b.id ? -1 : 1); // 오래된 것부터 (뒤의 것이 덮음)
         const parse = (v, def) => { try { const o = JSON.parse(v || 'null'); return o == null ? def : o; } catch (_) { return def; } };
@@ -73,6 +73,7 @@
         }));
         const slog = {}; arch.forEach(a => Object.assign(slog, parse(a.data.lifeguard_sleep_log, {}))); Object.assign(slog, sleepLog || {});
         const sauto = {}; arch.forEach(a => Object.assign(sauto, parse(a.data.lifeguard_sleep_auto_days, {}))); Object.assign(sauto, sleepAuto || {}); // 1.3.0: 자동으로 잰 잠도 보관함에서
+        const drk = {}; arch.forEach(a => Object.assign(drk, parse(a.data.lifeguard_drink_log, {}))); Object.assign(drk, drinkLog || {}); // 1.3.1: 술 마신 날도 보관함에서
         const act = new Map(); arch.forEach(a => parse(a.data.lifeguard_activity_daily, []).forEach(d => { if (d && d.date) act.set(d.date, d); })); (activityDaily || []).forEach(d => act.set(d.date, d));
         const visits = new Set([lastVisitDate]);
         arch.forEach(a => { const v = String(a.to || ''); if (/^\d{8}$/.test(v)) visits.add(`${v.slice(0, 4)}-${v.slice(4, 6)}-${v.slice(6, 8)}`); });
@@ -83,11 +84,11 @@
         const earliest = times.length ? Math.min(...times) : today.getTime();
         const back = { '3m': 91, '1y': 365 }[specRange];
         let start = new Date(Math.max(earliest, back ? today.getTime() - (back - 1) * 86400000 : earliest)); start.setHours(0, 0, 0, 0);
-        moodRecords = moods; sleepLog = slog; sleepAuto = sauto; activityDaily = Array.from(act.values()); lastVisitDate = keyOf(start);
+        moodRecords = moods; sleepLog = slog; sleepAuto = sauto; drinkLog = drk; activityDaily = Array.from(act.values()); lastVisitDate = keyOf(start);
         specVisits = visits;
         return fn();
       } finally {
-        moodRecords = save.moodRecords; sleepLog = save.sleepLog; sleepAuto = save.sleepAuto; activityDaily = save.activityDaily; lastVisitDate = save.lastVisitDate;
+        moodRecords = save.moodRecords; sleepLog = save.sleepLog; sleepAuto = save.sleepAuto; drinkLog = save.drinkLog; activityDaily = save.activityDaily; lastVisitDate = save.lastVisitDate;
       }
     }
     function specLong() { return specRange !== 'cur'; }
@@ -271,6 +272,7 @@
     // 처음엔 제목에 🧪가 있는 시험판에서만 켰다가, 사용자 12.8 "이걸 본판 앱에도 넣어줘"로 본판·앱 모두 켬.
     // 말씀이 있는 날은 날짜 밑에 날짜 색 가는 밑줄(12.8, 처음엔 칸 오른쪽 위 주황 점), 누른 날은 테두리. 그래프 아래 칸에 그날 말씀만(12.8부터, 처음엔 없으면 앞뒤 날도 보였음).
     // 말씀은 지금 것 + 보관함(지난 진료)의 것. 적은 때(meta.at)가 없는 예전 말씀은 날짜를 몰라 빠진다.
+    const SPEC_DRINK = '#d9a441'; // 1.3.1 술 마신 날 칸 바탕
     let specMemoSel = null; // 고른 날 'YYYY-MM-DD'
     const SPEC_MEMO_DOT = '#c98f58'; // 누른 날 테두리
     function specMemoAll() {
@@ -362,6 +364,8 @@
           const cx = (i % 7) * cw, cy = y + Math.floor(i / 7) * ch, dd = d.getDate();
           const on = inRange(d), isToday = d.getTime() === today.getTime(), isVisit = specLong() ? specVisits.has(key(d)) : d.getTime() === d1.getTime(); // 1.2.13: 긴 기간이면 진료일들 (시작 날이 아니라)
           // 날짜 숫자 (기간 밖은 옅게). 지난 진료일·오늘은 테두리
+          // 1.3.1 (사용자 12.8 "스펙트럼 2번째 그래프 날짜에 배경색으로 옅게 표시해줘"): 술 마신 날은 칸 바탕을 옅은 호박색, 많이 마실수록 조금 진하게
+          if (line && on && drinkLog && drinkLog[key(d)]) mk('rect', { x: cx + 1, y: cy + 1, width: cw - 2, height: ch - 2, rx: 5, fill: SPEC_DRINK, opacity: ({ 1: .14, 2: .22, 3: .32 })[drinkLog[key(d)]] || .14 });
           const rw = dd === 1 ? fs * 2.6 : fs * 1.9;
           if (isToday || isVisit) mk('rect', { x: cx + cw / 2 - rw / 2, y: cy + 2, width: rw, height: fs + 5, rx: (fs + 5) / 2, fill: 'none', stroke: t.accent, 'stroke-width': 1.2 });
           const nt = mk('text', { x: cx + cw / 2, y: cy + fs + 3, 'text-anchor': 'middle', 'font-size': fs, 'font-weight': (isToday || isVisit) ? 800 : 500, fill: on ? t.ink : t.muted, opacity: on ? 1 : 0.35 });
@@ -417,7 +421,7 @@
       const leg = document.getElementById(line ? 'specLegM2' : 'specLegM');
       if (leg) leg.innerHTML = [[2, '▲'], [1, '△'], [0, '○'], [-1, '▽'], [-2, '▼']].map(([s, g]) => `<span><i style="background:${moodColor(s)};border-radius:50%;${moodEdge(moodColor(s)) ? 'box-shadow:inset 0 0 0 1px ' + moodEdge(moodColor(s)) : ''}"></i>${g}</span>`).join('') +
         `<span><i style="border:1.2px solid ${t.accent};background:none;border-radius:6px;width:16px"></i>지난 진료 · 오늘</span>` +
-        (line ? `<span style="width:100%;text-align:center">칸 안: 왼쪽 0시 · 가운데 줄 12시 · 오른쪽 24시, 파란 줄은 ○</span>` : `<span style="width:100%;text-align:center">하루에 여러 번이면 오래 이어진 기분일수록 진하게</span>`);
+        (line ? `<span><i style="background:${SPEC_DRINK};opacity:.3"></i>술 마신 날</span><span style="width:100%;text-align:center">칸 안: 왼쪽 0시 · 가운데 줄 12시 · 오른쪽 24시, 파란 줄은 ○</span>` : `<span style="width:100%;text-align:center">하루에 여러 번이면 오래 이어진 기분일수록 진하게</span>`);
     }
 
     // ── 1.2.14 새 그래프 (스펙트럼 아래). 지금 그래프는 그대로 두고 덧붙임. 근거·취지: docs/RESEARCH_graphs.md ──

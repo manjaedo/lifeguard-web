@@ -17,6 +17,16 @@
       const o = safeJsonParse('lifeguard_sleep_auto_days', {});
       return (o && typeof o === 'object' && !Array.isArray(o)) ? o : {};
     })();
+    // 1.3.1 술 마신 날 (사용자 12.8 "음주 한날을 기록하고 싶은데.. 음주량이랑.." → 자리 "1번(잠 기록 창), 가(조금·보통·많이)")
+    // lifeguard_drink_log: { 'YYYY-MM-DD': 1|2|3 } — 1 조금 · 2 보통 · 3 많이. 날짜는 '마신 날'.
+    // 사용자 12.8 "어제밤 마신술": 잠 기록 창(날짜 = 깬 날)에서는 '어젯밤 마신 술'로 묻고, 창 날짜의 전날에 적는다 (drinkKeyFor)
+    let drinkLog = (function() {
+      const o = safeJsonParse('lifeguard_drink_log', {});
+      return (o && typeof o === 'object' && !Array.isArray(o)) ? o : {};
+    })();
+    const DRINK_LEVELS = [[1, '조금'], [2, '보통'], [3, '많이']];
+    function drinkKeyFor(sleepKey) { const d = parseLocalDate(sleepKey); d.setDate(d.getDate() - 1); return localDateKey(d); }
+    function saveDrinkLog() { try { localStorage.setItem('lifeguard_drink_log', JSON.stringify(drinkLog)); } catch (_) {} }
     let sleepAutoOn = (function() { try { return localStorage.getItem('lifeguard_sleep_auto') === 'true'; } catch (_) { return false; } })();
     let sleepAutoPending = false, sleepAutoLastAt = 0;
     let sleepEdit = null; // 창에서 고치는 중인 것
@@ -35,9 +45,32 @@
       if (keepToday) { // 1.2.13: 진료일(오늘) 아침에 깬 잠은 새 주기 첫날 것
         const todayKey = localDateKey(new Date());
         const keep = (o) => Object.fromEntries(Object.entries(o || {}).filter(([k]) => k >= todayKey));
-        sleepLog = keep(sleepLog); sleepAuto = keep(sleepAuto);
-      } else { sleepLog = {}; sleepAuto = {}; }
-      saveSleepLog();
+        sleepLog = keep(sleepLog); sleepAuto = keep(sleepAuto); drinkLog = keep(drinkLog);
+      } else { sleepLog = {}; sleepAuto = {}; drinkLog = {}; }
+      saveSleepLog(); saveDrinkLog(); // 1.3.1: 술 마신 날도 잠과 함께 비운다 (보관함에는 남음)
+    }
+
+    // 1.3.1 잠 기록 창 아래 '🍺 어젯밤 마신 술' 한 줄(이 잠 전날 밤). 누르면 바로 저장, 고른 것을 한 번 더 누르면 지움
+    function renderDrinkRow() {
+      const el = document.getElementById('sleepDrinkCard');
+      if (!el || !sleepEdit) return;
+      const v = drinkLog[drinkKeyFor(sleepEdit.date)] || 0;
+      el.innerHTML = `<div class="flex items-center justify-between gap-2">`
+        + `<div class="font-bold" style="font-size: calc(14.5px * var(--sl-fs)); white-space: nowrap;">🍺 어젯밤 마신 술</div>`
+        + `<div class="sl-seg flex items-center rounded-full p-0.5" style="background: var(--sl-soft);" role="group" aria-label="어젯밤 마신 술">`
+        + DRINK_LEVELS.map(([n, t]) => `<button type="button" onclick="setDrink(${n}, event)" class="${v === n ? 'on' : ''}" aria-pressed="${v === n}">${t}</button>`).join('')
+        + `</div></div>`
+        + `<p class="sl-small mt-1.5">${v ? '한 번 더 누르면 지워져요.' : '마신 날만 골라 주세요.'}</p>`;
+    }
+    function setDrink(n, e) {
+      if (e && e.stopPropagation) e.stopPropagation();
+      if (!sleepEdit || cloudWriteBlocked()) return;
+      triggerHaptic();
+      const k = drinkKeyFor(sleepEdit.date);
+      if (drinkLog[k] === n) { delete drinkLog[k]; cloudMarkRemoved('lifeguard_drink_log', k); }
+      else { drinkLog[k] = n; cloudUnmarkRemoved('lifeguard_drink_log', k); }
+      saveDrinkLog();
+      renderDrinkRow();
     }
 
     // 첫 화면 위 가운데: 한 번 누르면 침대가 보이고(3.5초 뒤 사라짐), 침대가 보일 때 누르면 창을 연다
@@ -217,7 +250,7 @@
       set('sleepAutoRestricted', el => { el.style.display = sleepAutoOn ? 'none' : 'block'; });
       set('sleepAutoKnob', el => { el.style.transform = sleepAutoOn ? 'translateX(20px)' : 'translateX(0)'; });
       drawSleepDial(); renderSleepFine(); renderSleepPills();
-      renderSleepNow();
+      renderSleepNow(); renderDrinkRow();
     }
 
     // 24시간 시계: 위 0시, 오른쪽 6시, 아래 12시, 왼쪽 18시. 손잡이를 끌면 5분 단위로 움직인다
