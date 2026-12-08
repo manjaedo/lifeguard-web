@@ -55,11 +55,11 @@
       const el = document.getElementById('sleepDrinkCard');
       if (!el || !sleepEdit) return;
       const v = drinkLog[drinkKeyFor(sleepEdit.date)] || 0;
-      el.innerHTML = `<div class="flex items-center justify-between gap-2">`
-        + `<div class="font-bold" style="font-size: calc(14.5px * var(--sl-fs)); white-space: nowrap;">🍺 어젯밤 마신 술</div>`
-        + `<div class="sl-seg flex items-center rounded-full p-0.5" style="background: var(--sl-soft);" role="group" aria-label="어젯밤 마신 술">`
-        + DRINK_LEVELS.map(([n, t]) => `<button type="button" onclick="setDrink(${n}, event)" class="${v === n ? 'on' : ''}" aria-pressed="${v === n}">${t}</button>`).join('')
-        + `</div></div>`
+      // 사용자 12.8 폰 사진(큰 글씨): 이름과 세 칸이 한 줄이면 화면 밖으로 넘쳐 창이 옆으로 밀림 → 이름 아래에 세 칸을 폭에 맞춰 나눔
+      el.innerHTML = `<div class="font-bold" style="font-size: calc(14.5px * var(--sl-fs));">🍺 어젯밤 마신 술</div>`
+        + `<div class="sl-seg flex items-center rounded-full p-0.5 mt-2" style="background: var(--sl-soft);" role="group" aria-label="어젯밤 마신 술">`
+        + DRINK_LEVELS.map(([n, t]) => `<button type="button" onclick="setDrink(${n}, event)" class="${v === n ? 'on' : ''}" aria-pressed="${v === n}" style="flex: 1 1 0; min-width: 0;">${t}</button>`).join('')
+        + `</div>`
         + `<p class="sl-small mt-1.5">${v ? '한 번 더 누르면 지워져요.' : '마신 날만 골라 주세요.'}</p>`;
     }
     function setDrink(n, e) {
