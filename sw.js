@@ -17,8 +17,12 @@ self.addEventListener('activate', e => {
 self.addEventListener('fetch', e => {
   const req = e.request;
   if (req.method !== 'GET' || new URL(req.url).origin !== self.location.origin) return;
+  // 1.3.1 (사용자 12.8 폰 사진 "하단 안보임"): 웹판을 올린 직후 새 index.html + 브라우저에 남은 예전 js가 섞여
+  //   새 칸이 빈 채로 보였다 → js·css 같은 파일은 브라우저 저장본을 쓰기 전에 늘 서버에 새것인지 묻는다(no-cache).
+  //   화면 이동(navigate) 요청은 새로 만들 수 없어서 그대로.
+  const net = req.mode === 'navigate' ? fetch(req) : fetch(new Request(req.url, { cache: 'no-cache', credentials: 'same-origin' }));
   e.respondWith(
-    fetch(req).then(res => {
+    net.then(res => {
       if (res && res.status === 200 && res.type === 'basic') {
         const copy = res.clone();
         caches.open(CACHE).then(c => c.put(req, copy)).catch(() => {});
