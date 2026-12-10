@@ -349,15 +349,17 @@
       box.style.background = t.card; box.style.color = t.ink;
       box.style.boxShadow = '0 12px 40px rgba(0,0,0,.45)'; box.style.border = t.dark ? '1px solid rgba(255,255,255,.14)' : 'none'; // 흐린 바탕 위에서 창이 또렷하게
       const d = parseLocalDate(k), day0 = d.getTime(), isToday = k === localDateKey(new Date());
-      const title = `${d.getMonth() + 1}월 ${d.getDate()}일 (${'일월화수목금토'[d.getDay()]})${isToday ? ' · 오늘' : ''}`;
+      const title = `${d.getMonth() + 1}월 ${d.getDate()}일 (${'일월화수목금토'[d.getDay()]})`;
       const recs = (moodRecords || []).map(m => ({ t: new Date(m && m.time || '').getTime(), s: [2, 1, 0, -1, -2].includes(m && m.score) ? m.score : 0 }))
         .filter(r => !isNaN(r.t) && r.t >= day0 && r.t < day0 + 86400000).sort((a, b) => a.t - b.t);
       const notes = specMemoAll().filter(n => n.k === k);
       const drink = drinkLog && drinkLog[k];
-      const nav = (step, dis) => `<button type="button" onclick="specDayMove(${step}, event)" aria-label="${step < 0 ? '전날' : '다음 날'}" style="width:40px;height:40px;border-radius:20px;font-size:24px;color:${t.muted};${dis ? 'opacity:.25;' : ''}">${step < 0 ? '‹' : '›'}</button>`;
-      let html = `<div style="display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:6px">`
-        + `<div style="display:flex;align-items:center;gap:2px">${nav(-1)}<div style="font-size:18px;font-weight:800;color:${t.accent};white-space:nowrap">${title}</div>${nav(1, isToday)}</div>`
-        + `<button type="button" onclick="closeSpecDay(event)" style="font-size:13px;font-weight:700;padding:6px 12px;border-radius:999px;background:${t.soft};color:${t.accent};flex-shrink:0">닫기 ✕</button></div>`;
+      // 사용자 12.10 폰 사진 "화면 깨짐": 좁은 폰에서 '날짜 · 오늘 + 닫기 ✕'가 한 줄을 넘쳐 닫기가 잘림 →
+      //   닫기는 오른쪽 위 작은 ✕ 동그라미, 날짜 칸은 남은 폭 안에서 줄이고('오늘'은 날짜 아래 작은 글씨), 넘치면 글자를 줄인다
+      const nav = (step, dis) => `<button type="button" onclick="specDayMove(${step}, event)" aria-label="${step < 0 ? '전날' : '다음 날'}" style="width:36px;height:40px;flex-shrink:0;border-radius:18px;font-size:24px;color:${t.muted};${dis ? 'opacity:.25;' : ''}">${step < 0 ? '‹' : '›'}</button>`;
+      let html = `<div style="display:flex;align-items:center;gap:4px;margin-bottom:6px">`
+        + `<div style="flex:1;min-width:0;display:flex;align-items:center;justify-content:center">${nav(-1)}<div style="min-width:0;text-align:center;line-height:1.2"><div id="specDayTitle" style="font-size:18px;font-weight:800;color:${t.accent};white-space:nowrap">${title}</div>${isToday ? `<div style="font-size:12px;font-weight:700;color:${t.muted}">오늘</div>` : ''}</div>${nav(1, isToday)}</div>`
+        + `<button type="button" onclick="closeSpecDay(event)" aria-label="닫기" style="width:36px;height:36px;flex-shrink:0;border-radius:18px;font-size:16px;font-weight:800;background:${t.soft};color:${t.accent}">✕</button></div>`;
       if (drink) html += `<div style="font-size:14px;color:${t.muted};margin:0 4px 6px">🍺 이날 마신 술 · ${({ 1: '조금', 2: '보통', 3: '많이' })[drink]}</div>`;
       html += `<svg id="specDaySvg" style="display:block;width:100%"></svg>`;
       // 말씀 (큰 글씨)
@@ -372,6 +374,7 @@
       }
       html += `</div>`;
       box.innerHTML = html;
+      { const ti = document.getElementById('specDayTitle'); let f = 18; while (ti && ti.scrollWidth > ti.clientWidth + 1 && f > 13) { f -= 1; ti.style.fontSize = f + 'px'; } } // 아주 좁으면 날짜 글자를 줄임
       // 그날 크게: 가로 0시→24시, 세로 ▲(위)~▼(아래)
       const svg = document.getElementById('specDaySvg'), mk = specMk(svg);
       const W = 400, H = 230, L = 26, R = W - 10, T = 12, B = H - 24;
