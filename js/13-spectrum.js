@@ -347,6 +347,7 @@
     function specRenderDay(box, k) {
       const t = specTheme(), NS = 'http://www.w3.org/2000/svg';
       box.style.background = t.card; box.style.color = t.ink;
+      box.style.boxShadow = '0 12px 40px rgba(0,0,0,.45)'; box.style.border = t.dark ? '1px solid rgba(255,255,255,.14)' : 'none'; // 흐린 바탕 위에서 창이 또렷하게
       const d = parseLocalDate(k), day0 = d.getTime(), isToday = k === localDateKey(new Date());
       const title = `${d.getMonth() + 1}월 ${d.getDate()}일 (${'일월화수목금토'[d.getDay()]})${isToday ? ' · 오늘' : ''}`;
       const recs = (moodRecords || []).map(m => ({ t: new Date(m && m.time || '').getTime(), s: [2, 1, 0, -1, -2].includes(m && m.score) ? m.score : 0 }))
