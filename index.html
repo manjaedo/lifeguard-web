@@ -1059,7 +1059,8 @@
       <div class="spec-note" id="specNote" style="font-size:11.5px;line-height:1.6;margin:0 4px 8px;"></div>
       <div id="specModes" style="display:flex;flex-wrap:wrap;gap:6px;margin:0 2px 12px;"></div>
       <div id="specRange" style="display:none;gap:6px;margin:0 2px 12px;"></div>
-      <div class="spec-card"><div class="spec-head"><span id="specMTitle">📅 달력 · 지난 진료부터 오늘까지</span></div><svg id="specM" style="display:block;width:100%"></svg><div class="spec-leg" id="specLegM"></div></div>
+      <!-- 사용자 12.10 "스펙트럼 제일 처음 그래프랑 제일 마지막 그래프 교체해": 첫 달력(지난 진료부터 오늘까지)과 잠 시각 나(두 선) 자리를 바꿈 -->
+      <div class="spec-card"><div class="spec-head"><span>잠 시각 · 나: 잠든 때·깬 때 두 선</span></div><div class="spec-note" style="font-size:11px;line-height:1.55;margin:-2px 2px 8px">아래로 시각, 가로로 날짜. 두 선이 고르게 누워 있으면 잠이 고른 것.</div><svg id="specS2" style="display:block;width:100%"></svg><div class="spec-leg" id="specLegS2"></div></div>
       <div class="spec-card"><div class="spec-head"><span>📅 달력 · 하루의 오르내림 (칸마다 0시 → 24시)</span><button type="button" onclick="openSpecScroll(event)" class="spec-chip spec-zbtn" style="flex-shrink:0;margin-left:6px">크게 ⤢</button></div><svg id="specM2" style="display:block;width:100%"></svg><div class="spec-leg" id="specLegM2"></div></div>
       <div class="spec-card"><div class="spec-head"><span>A · 기분 띠와 잠</span><button type="button" onclick="specZoom('A', event)" class="spec-chip spec-zbtn">확대 ⤢</button></div><svg id="specA" style="display:block;width:100%"></svg><div class="spec-leg" id="specLegA"></div></div>
       <div class="spec-card"><div class="spec-head"><span>C · 하루 한 줄 (가로: 0시 → 24시)</span><button type="button" onclick="specZoom('C', event)" class="spec-chip spec-zbtn">확대 ⤢</button></div><svg id="specC" style="display:block;width:100%"></svg><div class="spec-leg" id="specLegC"></div></div>
@@ -1067,7 +1068,7 @@
       <!-- 1.2.14 새 그래프 (사용자 11.27 "1번 2번 진행하되.. 지금 그래프를 건드리지 말고, 새로 그래프를 그려.. 스펙트럼 아래로 계속 그리면 될듯", 근거: docs/RESEARCH_graphs.md) -->
       <div class="spec-card"><div class="spec-head"><span>라이프 차트 · 기분과 일 (하루 한 칸)</span><button type="button" onclick="openLifeEv(event)" class="spec-chip spec-zbtn" style="font-weight:800">＋ 일 적기</button></div><div class="spec-note" style="font-size:11px;line-height:1.55;margin:-2px 2px 8px">날마다 <b>가장 들뜬 기록은 위로</b>, <b>가장 가라앉은 기록은 아래로</b>. 아래 줄에 약이 바뀐 날과 큰 일.</div><svg id="specL" style="display:block;width:100%"></svg><div class="spec-leg" id="specLegL"></div></div>
       <div class="spec-card"><div class="spec-head"><span>잠 시각 · 가: 날마다 한 줄</span></div><div class="spec-note" style="font-size:11px;line-height:1.55;margin:-2px 2px 8px">저녁 6시 → 다음 날 오후 4시. 옅은 띠가 <b>평소 잠드는·깨는 때(앞뒤 1시간)</b>, 주황 점은 평소와 1시간 넘게 다른 날.</div><svg id="specS1" style="display:block;width:100%"></svg><div class="spec-leg" id="specLegS1"></div></div>
-      <div class="spec-card"><div class="spec-head"><span>잠 시각 · 나: 잠든 때·깬 때 두 선</span></div><div class="spec-note" style="font-size:11px;line-height:1.55;margin:-2px 2px 8px">아래로 시각, 가로로 날짜. 두 선이 고르게 누워 있으면 잠이 고른 것.</div><svg id="specS2" style="display:block;width:100%"></svg><div class="spec-leg" id="specLegS2"></div></div>
+      <div class="spec-card"><div class="spec-head"><span id="specMTitle">📅 달력 · 지난 진료부터 오늘까지</span></div><svg id="specM" style="display:block;width:100%"></svg><div class="spec-leg" id="specLegM"></div></div>
     </div>
   </div>
   <!-- 1.2.14 일 적기 (사용자 11.27 "3번이 맞지 않을까?" → 새로 적는 칸, "일 적기는 일단 그곳에서만") -->
