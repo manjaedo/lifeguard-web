@@ -723,7 +723,8 @@
       triggerHaptic();
       const m = document.getElementById('specScrollModal'); if (!m) return;
       specApplyTheme(); m.style.display = 'flex';
-      specWithRange(specDrawScroll);
+      // 사용자 12.10 폰 "가로로 눌러도 변화 없음": 그리다 오류가 나면 창이 빈 채 닫히지 않게, 무엇이 잘못됐는지 알림으로 보여 준다
+      try { specWithRange(specDrawScroll); } catch (err) { console.warn('specDrawScroll', err); showToast('가로로 보기를 그리지 못했어요: ' + (err && err.message || err)); }
       const box = document.getElementById('specScrollBox'); if (box) box.scrollLeft = box.scrollWidth;
       syncBackState();
     }
