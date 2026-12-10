@@ -302,8 +302,10 @@
         const px = (e.clientX - r.left) * sx, py = (e.clientY - r.top) * sx;
         const c = cells.find(c => px >= c.x && px < c.x + cw && py >= c.y && py < c.y + ch); if (!c) return;
         triggerHaptic();
-        specMemoSel = specMemoSel === c.k ? null : c.k;
+        // 1.3.1 (사용자 12.10 "두번째 그래프 날짜를 누르면 창을 띄워서 크게 보이게하고.. 아래에 그날 메모 붙은걸 글자 키워서 보여줘"): 누르면 그날 창
+        specMemoSel = c.k;
         specWithRange(() => specDrawMonth(svg, W, true));
+        openSpecDay(c.k);
       };
       // 그래프 아래 칸 (알림표 앞)
       let box = document.getElementById('specMemoBox');
@@ -319,6 +321,74 @@
       if (day.length) { box.innerHTML = head(`💬 ${md(specMemoSel)} 적은 말씀 ${day.length}개`) + day.map(row).join(''); return; }
       // 사용자 12.8 "3일이 아니라 당일 날짜 메모만 보여줘": 없는 날에 앞뒤 날 말씀을 보여 주던 것을 뺌
       box.innerHTML = head(`${md(specMemoSel)} · 이날 적은 말씀은 없어요`);
+    }
+    // ── 1.3.1 그날 크게: 두 번째 달력 칸을 누르면 뜨는 창. 위에 그날의 오르내림을 크게(가로 0시→24시, 높이 ▲~▼, 시각 눈금),
+    //    아래에 그날 적은 말씀을 큰 글씨로(★·적을 때 기분·시각). ‹ ›로 앞뒤 날. 기간을 늘렸으면 보관함 기록도(specWithRange).
+    let specDayKey = null;
+    function openSpecDay(k, e) {
+      if (e && e.stopPropagation) e.stopPropagation();
+      specDayKey = k;
+      const m = document.getElementById('specDaySheet'), box = document.getElementById('specDayBox'); if (!m || !box) return;
+      try { specWithRange(() => specRenderDay(box, k)); } catch (err) { console.warn('specRenderDay', err); box.textContent = '그리지 못했어요: ' + (err && err.message || err); }
+      m.style.display = 'flex';
+      syncBackState();
+    }
+    function closeSpecDay(e) { if (e && e.stopPropagation) e.stopPropagation(); const m = document.getElementById('specDaySheet'); if (m) m.style.display = 'none'; syncBackState(); }
+    function specDayMove(step, e) {
+      if (e && e.stopPropagation) e.stopPropagation();
+      if (!specDayKey) return;
+      const d = parseLocalDate(specDayKey); d.setDate(d.getDate() + step);
+      if (localDateKey(d) > localDateKey(new Date())) return;
+      triggerHaptic();
+      specMemoSel = localDateKey(d);
+      try { specWithRange(() => specDrawMonth(document.getElementById('specM2'), Math.max(260, Math.round(document.getElementById('specM2').getBoundingClientRect().width || 340)), true)); } catch (_) {}
+      openSpecDay(specMemoSel);
+    }
+    function specRenderDay(box, k) {
+      const t = specTheme(), NS = 'http://www.w3.org/2000/svg';
+      box.style.background = t.card; box.style.color = t.ink;
+      const d = parseLocalDate(k), day0 = d.getTime(), isToday = k === localDateKey(new Date());
+      const title = `${d.getMonth() + 1}월 ${d.getDate()}일 (${'일월화수목금토'[d.getDay()]})${isToday ? ' · 오늘' : ''}`;
+      const recs = (moodRecords || []).map(m => ({ t: new Date(m && m.time || '').getTime(), s: [2, 1, 0, -1, -2].includes(m && m.score) ? m.score : 0 }))
+        .filter(r => !isNaN(r.t) && r.t >= day0 && r.t < day0 + 86400000).sort((a, b) => a.t - b.t);
+      const notes = specMemoAll().filter(n => n.k === k);
+      const drink = drinkLog && drinkLog[k];
+      const nav = (step, dis) => `<button type="button" onclick="specDayMove(${step}, event)" aria-label="${step < 0 ? '전날' : '다음 날'}" style="width:40px;height:40px;border-radius:20px;font-size:24px;color:${t.muted};${dis ? 'opacity:.25;' : ''}">${step < 0 ? '‹' : '›'}</button>`;
+      let html = `<div style="display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:6px">`
+        + `<div style="display:flex;align-items:center;gap:2px">${nav(-1)}<div style="font-size:18px;font-weight:800;color:${t.accent};white-space:nowrap">${title}</div>${nav(1, isToday)}</div>`
+        + `<button type="button" onclick="closeSpecDay(event)" style="font-size:13px;font-weight:700;padding:6px 12px;border-radius:999px;background:${t.soft};color:${t.accent};flex-shrink:0">닫기 ✕</button></div>`;
+      if (drink) html += `<div style="font-size:14px;color:${t.muted};margin:0 4px 6px">🍺 이날 마신 술 · ${({ 1: '조금', 2: '보통', 3: '많이' })[drink]}</div>`;
+      html += `<svg id="specDaySvg" style="display:block;width:100%"></svg>`;
+      // 말씀 (큰 글씨)
+      html += `<div style="margin-top:12px;padding-top:12px;border-top:1px dashed ${t.grid}">`;
+      if (!notes.length) html += `<div style="font-size:16px;color:${t.muted};text-align:center;padding:6px 0">이날 적은 말씀은 없어요</div>`;
+      else {
+        html += `<div style="font-size:15px;font-weight:800;color:${t.accent};margin:0 2px 4px">💬 적은 말씀 ${notes.length}개</div>`;
+        html += notes.map(n => { const mood = specMemoMood(n.at);
+          return `<div style="padding:12px 14px;border-radius:14px;background:${t.empty};margin-top:8px">`
+            + `<div style="font-size:20px;line-height:1.5;word-break:keep-all;overflow-wrap:anywhere;${n.star ? 'font-weight:800' : ''}">${n.star ? '★ ' : ''}${escapeHtml(n.tx)}</div>`
+            + `<div style="font-size:14px;color:${t.muted};margin-top:4px;text-align:right">${mood === null ? '' : `<b style="color:${moodInk(moodColor(mood))}">${NOTE_MOOD_GLYPH[String(mood)]}</b> `}${n.at.getHours()}시 ${String(n.at.getMinutes()).padStart(2, '0')}분</div></div>`; }).join('');
+      }
+      html += `</div>`;
+      box.innerHTML = html;
+      // 그날 크게: 가로 0시→24시, 세로 ▲(위)~▼(아래)
+      const svg = document.getElementById('specDaySvg'), mk = specMk(svg);
+      const W = 400, H = 230, L = 26, R = W - 10, T = 12, B = H - 24;
+      const px = (tm) => L + Math.min(1, Math.max(0, (tm - day0) / 86400000)) * (R - L), py = (sc) => (T + B) / 2 - sc * (B - T) / 4;
+      mk('rect', { x: L, y: T - 6, width: R - L, height: B - T + 12, rx: 8, fill: t.empty });
+      [2, 1, 0, -1, -2].forEach(sc => {
+        mk('line', { x1: L, x2: R, y1: py(sc), y2: py(sc), stroke: sc === 0 ? moodColor(0) : t.grid, 'stroke-width': sc === 0 ? 1.2 : .6, opacity: sc === 0 ? .5 : .8 });
+        const g = mk('text', { x: L - 8, y: py(sc) + 5, 'text-anchor': 'middle', 'font-size': 14, fill: moodInk(moodColor(sc)) }); g.textContent = NOTE_MOOD_GLYPH[String(sc)];
+      });
+      [0, 6, 12, 18, 24].forEach(h => { const x = L + h / 24 * (R - L);
+        mk('line', { x1: x, x2: x, y1: T - 6, y2: B + 6, stroke: t.grid, 'stroke-width': h === 12 ? 1 : .6 });
+        const e = mk('text', { x, y: H - 6, 'text-anchor': h === 0 ? 'start' : h === 24 ? 'end' : 'middle', 'font-size': 12, fill: t.muted }); e.textContent = h + '시'; });
+      if (recs.length > 1) mk('polyline', { points: recs.map(r => px(r.t).toFixed(1) + ',' + py(r.s).toFixed(1)).join(' '), fill: 'none', stroke: t.accent, 'stroke-width': 2.2, 'stroke-linejoin': 'round', opacity: .6 });
+      recs.forEach(r => mk('circle', { cx: px(r.t).toFixed(1), cy: py(r.s).toFixed(1), r: 7, fill: moodColor(r.s), stroke: moodEdge(moodColor(r.s)) || t.card, 'stroke-width': 1.5 }));
+      // 말씀 적은 때: 아래쪽에 작은 말풍선 표시
+      notes.forEach(n => { const x = px(n.at.getTime()); const e = mk('text', { x, y: B + 2, 'text-anchor': 'middle', 'font-size': 12 }); e.textContent = '💬'; });
+      if (!recs.length) { const e = mk('text', { x: (L + R) / 2, y: (T + B) / 2 - 8, 'text-anchor': 'middle', 'font-size': 14, fill: t.muted }); e.textContent = '이날 적은 기분은 없어요'; }
+      svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
     }
     // 그 말씀을 적을 때 기분 (noteMood와 같은 규칙: 앞뒤 1시간 안 가장 가까운 기록). 기간을 늘렸을 때도 보관함 기분에서 찾는다
     function specMemoMood(at) {
