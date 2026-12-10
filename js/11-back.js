@@ -2,7 +2,7 @@
 // 모든 js 파일은 한 이름 공간(전역)을 함께 쓴다. index.html에 적힌 순서대로 불러야 한다. 지도: docs/CODE_MAP.md
 
     // ── 뒤로가기: 열려 있는 창이 있으면 그 창부터 닫는다 (안드로이드 앱·웹 공통) ──
-    const BACK_WINDOW_IDS = ['lifeEvSheet', 'specZoomModal', 'specModal', 'surveyModal', 'sleepModal', 'reportShare', 'chartZoom', 'dailyCheckinModal', 'finishVisitModal', 'memoModal', 'peaceModal', 'settingsModal', 'reportModal'];
+    const BACK_WINDOW_IDS = ['lifeEvSheet', 'specScrollModal', 'specZoomModal', 'specModal', 'surveyModal', 'sleepModal', 'reportShare', 'chartZoom', 'dailyCheckinModal', 'finishVisitModal', 'memoModal', 'peaceModal', 'settingsModal', 'reportModal'];
     function isWindowOpen(id) {
       const el = document.getElementById(id);
       return !!el && !el.classList.contains('opacity-0') && !el.classList.contains('hidden') && el.style.display !== 'none';
@@ -19,6 +19,7 @@
       if (whatsNewEl) { closeWhatsNew(); return true; }
       if (isWindowOpen('reportShare') && reportShareBuild === buildSpecImage) { closeReportShare(); return true; } // 1.2.13: 스펙트럼 위에 뜬 보내기 창
       if (isWindowOpen('lifeEvSheet')) { closeLifeEv(); return true; } // 1.2.14: 일 적기 (스펙트럼 위)
+      if (isWindowOpen('specScrollModal')) { specScrollClose(); return true; } // 1.3.1 가로로 보기
       if (isWindowOpen('specZoomModal')) { specZoomClose(); return true; } // 1.2.12: 기분 스펙트럼 본판에
       if (isWindowOpen('specModal')) { specClose(); return true; }
       if (isWindowOpen('surveyModal')) { if (surveyRun && surveyRun.stage === 'q' && surveyRun.i > 0 || surveyRun && surveyRun.stage === 'extra') surveyBack(); else closeSurvey(); return true; }

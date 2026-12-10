@@ -22,7 +22,7 @@
     }
     function specApplyTheme() {
       const t = specTheme();
-      ['specModal', 'specZoomModal'].forEach(id => { const m = document.getElementById(id); if (!m) return;
+      ['specModal', 'specZoomModal', 'specScrollModal'].forEach(id => { const m = document.getElementById(id); if (!m) return;
         m.style.setProperty('--spec-bg', t.bg); m.style.setProperty('--spec-card', t.card); m.style.setProperty('--spec-ink', t.ink);
         m.style.setProperty('--spec-muted', t.muted); m.style.setProperty('--spec-accent', t.accent); m.style.setProperty('--spec-soft', t.soft); });
       const box = document.getElementById('specModes');
@@ -712,6 +712,78 @@
       else specDrawC(svg, vw, true, true);
       const sc = document.getElementById('specZoomScroll'); sc.scrollLeft = kind === 'C' ? 0 : sc.scrollWidth; sc.scrollTop = 0; // A·세로는 가장 최근 쪽부터, 가로 C는 날짜가 보이게 왼쪽부터
       syncBackState();
+    }
+    // ── 1.3.1 가로로 보기 (사용자 12.10 "잠 꺾은 그래프랑 스펙트럼 두번째 그래프를 가로로 스크롤해서 볼 수 있게 하는 페이지 만들어") ──
+    // 날마다 한 칸(SPEC_SCROLL_COL px)을 옆으로 이어 놓는다. 위: 날짜(술 마신 날 옅은 바탕) · 하루의 오르내림(달력 두 번째와 같은 그림)
+    // 아래: 잠 꺾은선(함께 보기 잠 '선'과 같은 drawSleepStrip). 둘이 같은 날짜 칸에 맞춰 함께 움직인다. 왼쪽 시각 눈금은 멈춰 있음.
+    // 기간은 스펙트럼에서 고른 것(이번 진료·3개월·1년·전부). 열면 오늘 쪽(오른쪽 끝)부터.
+    const SPEC_SCROLL_COL = 52;
+    function openSpecScroll(e) {
+      if (e && e.stopPropagation) e.stopPropagation();
+      triggerHaptic();
+      const m = document.getElementById('specScrollModal'); if (!m) return;
+      specApplyTheme(); m.style.display = 'flex';
+      specWithRange(specDrawScroll);
+      const box = document.getElementById('specScrollBox'); if (box) box.scrollLeft = box.scrollWidth;
+      syncBackState();
+    }
+    function specScrollClose(e) { if (e && e.stopPropagation) e.stopPropagation(); const m = document.getElementById('specScrollModal'); if (m) m.style.display = 'none'; syncBackState(); }
+    function specDrawScroll() {
+      const t = specTheme(), svg = document.getElementById('specScrollSvg'), ax = document.getElementById('specScrollAxis'); if (!svg || !ax) return;
+      svg.textContent = ''; ax.textContent = '';
+      const mk = specMk(svg), mkA = specMk(ax);
+      const days = reportActivityDays(); // 지난 진료(또는 고른 기간 처음)부터 오늘까지, 날마다 잠
+      const n = days.length, cw = SPEC_SCROLL_COL, W = n * cw, AW = 26, fs = 11;
+      const WD = '일월화수목금토';
+      // 기분: 날짜별 [{t, s}]
+      const byDay = new Map();
+      (moodRecords || []).forEach(m => { const tm = new Date(m && m.time || ''); if (isNaN(tm.getTime())) return;
+        const k = localDateKey(tm); if (!byDay.has(k)) byDay.set(k, []); byDay.get(k).push({ t: tm.getTime(), s: [2, 1, 0, -1, -2].includes(m.score) ? m.score : 0 }); });
+      byDay.forEach(a => a.sort((x, y) => x.t - y.t));
+      const todayK = localDateKey(new Date());
+      // 줄 높이
+      const yDate = 0, hDate = 34, yMood = hDate + 2, hMood = 62, ySleep = yMood + hMood + 22, hSleep = Math.max(170, Math.min(420, (window.innerHeight || 700) - 330)), H = ySleep + hSleep + 8;
+      // 위: 날짜 칸
+      days.forEach((d, i) => {
+        const x = i * cw, dt = parseLocalDate(d.date), dd = dt.getDate(), wd = dt.getDay(), isToday = d.date === todayK;
+        if (drinkLog && drinkLog[d.date]) mk('rect', { x: x + 1, y: yDate + 1, width: cw - 2, height: hDate + hMood, rx: 5, fill: SPEC_DRINK, opacity: ({ 1: .14, 2: .22, 3: .32 })[drinkLog[d.date]] || .14 });
+        if (i && dd === 1 || i && wd === 0) mk('line', { x1: x, x2: x, y1: yDate + 2, y2: H - 4, stroke: t.grid, 'stroke-width': dd === 1 ? 1.2 : .6, opacity: dd === 1 ? 1 : .7 }); // 주(일요일)·달 나눔
+        if (isToday || specVisits.has(d.date)) mk('rect', { x: x + cw / 2 - 17, y: yDate + 2, width: 34, height: 17, rx: 8.5, fill: 'none', stroke: t.accent, 'stroke-width': 1.2 });
+        const nt = mk('text', { x: x + cw / 2, y: yDate + 15, 'text-anchor': 'middle', 'font-size': fs + 1, 'font-weight': (isToday || dd === 1) ? 800 : 600, fill: dd === 1 ? t.accent : t.ink });
+        nt.textContent = dd === 1 || i === 0 ? `${dt.getMonth() + 1}.${dd}` : dd;
+        const wt = mk('text', { x: x + cw / 2, y: yDate + 30, 'text-anchor': 'middle', 'font-size': fs - 1.5, fill: wd === 0 ? '#dc4136' : t.muted, opacity: wd === 0 ? .75 : 1 }); wt.textContent = WD[wd];
+        // 하루의 오르내림 (달력 두 번째 칸과 같은 그림: 가로 0시→24시, 높이 = 기분)
+        const gx0 = x + 4, gx1 = x + cw - 4, gy0 = yMood, gy1 = yMood + hMood - 6;
+        mk('rect', { x: gx0, y: gy0, width: gx1 - gx0, height: gy1 - gy0, rx: 4, fill: t.empty });
+        const dotR = 3.2, pad = dotR + 1.5, ix0 = gx0 + pad, ix1 = gx1 - pad, iy0 = gy0 + pad, iy1 = gy1 - pad, im = (iy0 + iy1) / 2;
+        mk('line', { x1: gx0 + 1.5, x2: gx1 - 1.5, y1: im, y2: im, stroke: moodColor(0), 'stroke-width': 1, opacity: .35 });
+        mk('line', { x1: (gx0 + gx1) / 2, x2: (gx0 + gx1) / 2, y1: gy0, y2: gy1, stroke: t.grid, 'stroke-width': .5, opacity: .7 });
+        const recs = byDay.get(d.date) || [], day0 = dt.getTime();
+        const px = (tm) => ix0 + Math.min(1, Math.max(0, (tm - day0) / 86400000)) * (ix1 - ix0), py = (sc) => im - sc * (iy1 - iy0) / 4;
+        if (recs.length > 1) mk('polyline', { points: recs.map(r => px(r.t).toFixed(1) + ',' + py(r.s).toFixed(1)).join(' '), fill: 'none', stroke: t.accent, 'stroke-width': 1.6, 'stroke-linejoin': 'round', opacity: .6 });
+        recs.forEach(r => mk('circle', { cx: px(r.t).toFixed(1), cy: py(r.s).toFixed(1), r: dotR, fill: moodColor(r.s), stroke: moodEdge(moodColor(r.s)) || t.card, 'stroke-width': 1 }));
+      });
+      const lab = (y, txt) => { const e = mkA('text', { x: AW / 2 + 2, y, 'text-anchor': 'middle', 'font-size': fs - 1, 'font-weight': 800, fill: t.accent }); e.textContent = txt; };
+      lab(yMood + hMood / 2, '기분'); lab(ySleep - 8, '잠');
+      // 아래: 잠 꺾은선 (함께 보기 잠 그래프 '선'과 같은 그림). 왼쪽 시각 눈금은 멈춘 칸(ax)에 따로
+      const color = t.accent, keep = sleepChartMode;
+      try {
+        sleepChartMode = 'line';
+        const base = { days, T: ySleep, B: ySleep + hSleep, labelSize: fs - 1.5, color, light: !t.dark, selectedKey: null, highlight: false };
+        drawSleepStrip(Object.assign({}, base, { mk: (tg, a, p) => { const el = mk(tg, a); return el; }, axis: svg, bands: svg, cx: (i) => (i + 0.5) * cw, dayW: cw,
+          labelX: -50, lineX0: 0, lineX1: W, bandW: 9 }));
+        drawSleepStrip(Object.assign({}, base, { mk: (tg, a, p) => mkA(tg, a), axis: ax, bands: ax, cx: () => -100, dayW: cw,
+          labelX: AW / 2 + 2, lineX0: AW, lineX1: AW, bandW: 9 }));
+      } finally { sleepChartMode = keep; }
+      ax.querySelectorAll('rect,polygon,path,circle').forEach(el => el.remove()); // 눈금 칸에는 글자만
+      svg.setAttribute('viewBox', `0 0 ${W} ${H}`); svg.setAttribute('width', W); svg.setAttribute('height', H);
+      ax.setAttribute('viewBox', `0 0 ${AW + 4} ${H}`); ax.setAttribute('width', AW + 4); ax.setAttribute('height', H);
+      const leg = document.getElementById('specScrollLeg');
+      if (leg) { const [cb, cu] = sleepLineColors({ color });
+        leg.innerHTML = [[2, '▲'], [1, '△'], [0, '○'], [-1, '▽'], [-2, '▼']].map(([sc, g]) => `<span><i style="background:${moodColor(sc)};border-radius:50%"></i>${g}</span>`).join('')
+          + `<span><i style="background:${cb};border-radius:50%"></i>잠든 때</span><span><i style="background:none;border:1.5px solid ${cu};border-radius:50%;box-sizing:border-box"></i>일어난 때</span>`
+          + `<span><i style="background:${SPEC_DRINK};opacity:.3"></i>술 마신 날</span>`
+          + `<span style="width:100%;text-align:center">옆으로 밀어 지난 날을 보세요 · 기분 칸: 왼쪽 0시 · 가운데 줄 12시 · 오른쪽 24시</span>`; }
     }
     function specZoomClose(e) { if (e && e.stopPropagation) e.stopPropagation(); const m = document.getElementById('specZoomModal'); if (m) m.style.display = 'none'; syncBackState(); }
     // 두 손가락 확대·축소 (사용자 11.25 "기분 스펙트럼 화면은 손가락 두 개로 확대 축소 가능하게")

@@ -1060,7 +1060,7 @@
       <div id="specModes" style="display:flex;flex-wrap:wrap;gap:6px;margin:0 2px 12px;"></div>
       <div id="specRange" style="display:none;gap:6px;margin:0 2px 12px;"></div>
       <div class="spec-card"><div class="spec-head"><span id="specMTitle">📅 달력 · 지난 진료부터 오늘까지</span></div><svg id="specM" style="display:block;width:100%"></svg><div class="spec-leg" id="specLegM"></div></div>
-      <div class="spec-card"><div class="spec-head"><span>📅 달력 · 하루의 오르내림 (칸마다 0시 → 24시)</span></div><svg id="specM2" style="display:block;width:100%"></svg><div class="spec-leg" id="specLegM2"></div></div>
+      <div class="spec-card"><div class="spec-head"><span>📅 달력 · 하루의 오르내림 (칸마다 0시 → 24시)</span><button type="button" onclick="openSpecScroll(event)" class="spec-chip spec-zbtn" style="flex-shrink:0;margin-left:6px">가로로 ↔</button></div><svg id="specM2" style="display:block;width:100%"></svg><div class="spec-leg" id="specLegM2"></div></div>
       <div class="spec-card"><div class="spec-head"><span>A · 기분 띠와 잠</span><button type="button" onclick="specZoom('A', event)" class="spec-chip spec-zbtn">확대 ⤢</button></div><svg id="specA" style="display:block;width:100%"></svg><div class="spec-leg" id="specLegA"></div></div>
       <div class="spec-card"><div class="spec-head"><span>C · 하루 한 줄 (가로: 0시 → 24시)</span><button type="button" onclick="specZoom('C', event)" class="spec-chip spec-zbtn">확대 ⤢</button></div><svg id="specC" style="display:block;width:100%"></svg><div class="spec-leg" id="specLegC"></div></div>
       <div class="spec-card"><div class="spec-head"><span>C 세로 · 아래 날짜, 왼쪽 시각</span><button type="button" onclick="specZoom('V', event)" class="spec-chip spec-zbtn">확대 ⤢</button></div><svg id="specV" style="display:block;width:100%"></svg><div class="spec-leg" id="specLegV"></div></div>
@@ -1074,6 +1074,20 @@
   <div id="lifeEvSheet" onclick="closeLifeEv(event)" style="display:none;position:fixed;inset:0;z-index:66;background:rgba(0,0,0,.35);align-items:flex-end;justify-content:center;">
     <div id="lifeEvBox" onclick="event.stopPropagation()" style="width:100%;max-width:440px;max-height:88vh;overflow:auto;border-radius:24px 24px 0 0;padding:18px 18px 26px;"></div>
   </div>
+  <!-- 1.3.1 가로로 보기 (사용자 12.10 "잠 꺾은 그래프랑 스펙트럼 두번째 그래프를 가로로 스크롤해서 볼 수 있게 하는 페이지 만들어"): 위 하루의 오르내림 칸, 아래 잠 꺾은선, 같은 날짜 줄로 옆으로 넘김. openSpecScroll이 그림 -->
+  <div id="specScrollModal" onclick="event.stopPropagation()" style="display:none;position:fixed;inset:0;z-index:62;flex-direction:column;">
+    <div style="display:flex;align-items:center;justify-content:space-between;padding:12px 14px 6px;">
+      <div style="font-weight:800;font-size:14px;" class="spec-accent">↔ 기분과 잠 · 가로로 보기</div>
+      <button type="button" onclick="specScrollClose(event)" class="spec-chip" style="font-size:13px;font-weight:700;padding:6px 12px;border-radius:999px;">닫기 ✕</button>
+    </div>
+    <div style="flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:0 10px 20px;">
+      <div class="spec-card" style="padding:10px 0 8px;display:flex;">
+        <svg id="specScrollAxis" style="display:block;flex-shrink:0"></svg>
+        <div id="specScrollBox" style="flex:1;min-width:0;overflow-x:auto;-webkit-overflow-scrolling:touch;"><svg id="specScrollSvg" style="display:block"></svg></div>
+      </div>
+      <div class="spec-leg" id="specScrollLeg" style="margin:0 6px"></div>
+    </div>
+  </div>
   <div id="specZoomModal" onclick="event.stopPropagation()" style="display:none;position:fixed;inset:0;z-index:61;flex-direction:column;">
     <div style="display:flex;align-items:center;justify-content:space-between;padding:12px 14px 8px;">
       <div id="specZoomTitle" style="font-weight:800;font-size:14px;" class="spec-accent"></div>
@@ -1082,7 +1096,7 @@
     <div id="specZoomScroll" style="flex:1;overflow:auto;-webkit-overflow-scrolling:touch;padding:0 10px 20px;"><div id="specZoomInner" style="width:max-content"><svg id="specZoomSvg" style="display:block"></svg></div></div>
   </div>
   <style>
-    #specModal, #specZoomModal { background: var(--spec-bg); color: var(--spec-ink); }
+    #specModal, #specZoomModal, #specScrollModal { background: var(--spec-bg); color: var(--spec-ink); }
     .spec-card { background: var(--spec-card); border-radius: 20px; padding: 12px 12px 10px; margin-bottom: 14px; box-shadow: 0 1px 3px rgba(0,0,0,.06); }
     .spec-head { display:flex; align-items:center; justify-content:space-between; font-size:12.5px; font-weight:800; color: var(--spec-accent); margin: 0 2px 8px; }
     .spec-accent { color: var(--spec-accent); }
