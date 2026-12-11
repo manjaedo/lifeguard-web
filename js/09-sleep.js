@@ -45,7 +45,9 @@
       if (keepToday) { // 1.2.13: 진료일(오늘) 아침에 깬 잠은 새 주기 첫날 것
         const todayKey = localDateKey(new Date());
         const keep = (o) => Object.fromEntries(Object.entries(o || {}).filter(([k]) => k >= todayKey));
-        sleepLog = keep(sleepLog); sleepAuto = keep(sleepAuto); drinkLog = keep(drinkLog);
+        sleepLog = keep(sleepLog); sleepAuto = keep(sleepAuto);
+        // 1.3.1: 진료일 잠 창의 '어젯밤 마신 술'은 그 전날 칸에 담기므로 그 칸까지 남긴다
+        const dk = drinkKeyFor(todayKey); drinkLog = Object.fromEntries(Object.entries(drinkLog || {}).filter(([k]) => k >= dk));
       } else { sleepLog = {}; sleepAuto = {}; drinkLog = {}; }
       saveSleepLog(); saveDrinkLog(); // 1.3.1: 술 마신 날도 잠과 함께 비운다 (보관함에는 남음)
     }
@@ -188,13 +190,22 @@
       if (m) { m.classList.add('hidden'); m.style.display = 'none'; }
       sleepEdit = null;
     }
+    // 1.3.1 (사용자 12.11 "진료가 완료되면, 수면 기록이 더이상 이전날짜로 이동 못하게 해. 자칫 과거 기록이 훼손될 수 있음"):
+    // 가장 앞 날짜 = 60일 전과 지난 진료일 가운데 늦은 쪽. 진료일 아침에 깬 잠은 새 주기 첫날이라 고칠 수 있다.
+    // 진료 완료를 한 번도 안 한 폰(저장된 진료일 없음)은 예전처럼 60일 전까지.
+    function sleepOldestKey() {
+      const o = new Date(); o.setDate(o.getDate() - SLEEP_BACK_DAYS);
+      let k = localDateKey(o), v = '';
+      try { v = localStorage.getItem('lifeguard_last_visit_date') || ''; } catch (_) {}
+      if (/^\d{4}-\d{2}-\d{2}$/.test(v) && v > k) k = v;
+      return k;
+    }
     function moveSleepDate(step, e) {
       if (e && e.stopPropagation) e.stopPropagation();
       if (!sleepEdit) return;
       const d = parseLocalDate(sleepEdit.date); d.setDate(d.getDate() + step);
       const today = new Date(); today.setHours(0, 0, 0, 0);
-      const oldest = new Date(today); oldest.setDate(today.getDate() - SLEEP_BACK_DAYS);
-      if (d > today || d < oldest) return;
+      if (d > today || localDateKey(d) < sleepOldestKey()) return;
       triggerHaptic();
       flushSleepSave();
       loadSleepEdit(localDateKey(d));
@@ -205,9 +216,7 @@
       if (e && e.stopPropagation) e.stopPropagation();
       const inp = document.getElementById('sleepDateInput');
       if (!inp || !sleepEdit) return;
-      const today = new Date();
-      const oldest = new Date(); oldest.setDate(today.getDate() - SLEEP_BACK_DAYS);
-      inp.max = localDateKey(today); inp.min = localDateKey(oldest); inp.value = sleepEdit.date;
+      inp.max = localDateKey(new Date()); inp.min = sleepOldestKey(); inp.value = sleepEdit.date;
       triggerHaptic();
       try { if (typeof inp.showPicker === 'function') { inp.showPicker(); return; } } catch (_) {}
       inp.style.pointerEvents = 'auto'; inp.focus(); inp.click(); inp.style.pointerEvents = 'none';
@@ -216,8 +225,7 @@
       const v = e && e.target ? e.target.value : '';
       if (!sleepEdit || !/^\d{4}-\d{2}-\d{2}$/.test(v)) return;
       const today = localDateKey(new Date());
-      const oldest = new Date(); oldest.setDate(oldest.getDate() - SLEEP_BACK_DAYS);
-      if (v > today || v < localDateKey(oldest)) return;
+      if (v > today || v < sleepOldestKey()) return;
       flushSleepSave();
       loadSleepEdit(v);
       renderSleepModal();
@@ -233,6 +241,7 @@
         let fs = base; el.style.fontSize = fs + 'px';
         while (el.scrollWidth > el.clientWidth + 1 && fs > base * 0.65) { fs -= 0.5; el.style.fontSize = fs + 'px'; }
       });
+      set('sleepPrevBtn', el => { const first = st.date <= sleepOldestKey(); el.disabled = first; el.style.opacity = first ? '0.25' : '1'; }); // 1.3.1: 진료일보다 앞으로는 못 감
       set('sleepNextBtn', el => { const last = st.date >= localDateKey(new Date()); el.disabled = last; el.style.opacity = last ? '0.25' : '1'; }); // 1.2.8: 숨기면 날짜가 한쪽으로 쏠려 보임(사용자) → 옅게만
       set('sleepDeleteBtn', el => { el.style.display = st.saved ? 'inline' : 'none'; });
       set('sleepAutoNote', el => {

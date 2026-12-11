@@ -215,7 +215,7 @@
           <div id="sleepMainCard" class="sl-card">
             <!-- 1.2.8 정리: 닫기는 위로, 시각/숫자 바꾸기는 아래 작은 글씨로 (사용자: 너무 산만) -->
             <div class="relative flex items-center justify-center gap-1">
-              <button type="button" onclick="moveSleepDate(-1, event)" aria-label="전날" class="shrink-0 w-10 h-10 rounded-full text-2xl" style="color: var(--sl-muted);">‹</button>
+              <button type="button" id="sleepPrevBtn" onclick="moveSleepDate(-1, event)" aria-label="전날" class="shrink-0 w-10 h-10 rounded-full text-2xl" style="color: var(--sl-muted);">‹</button>
               <!-- 날짜를 누르면 폰의 달력이 열려 지난 날을 바로 고른다 (1.2.7, 사용자 요청) -->
               <button type="button" id="sleepDatePill" onclick="pickSleepDate(event)" class="relative rounded-full px-4 py-2.5 font-bold text-center whitespace-nowrap overflow-hidden" style="background: var(--sl-soft); min-width: 0; flex: 0 1 auto; font-size: calc(16px * var(--sl-fs)); color: var(--sl-ink);">
                 <span id="sleepDateLabel"></span> <span aria-hidden="true" style="font-size: 0.8em; opacity: 0.6;">📅</span>
